@@ -6,7 +6,7 @@
   "main": "dist/main.cjs",
   "private": true,
   "author": "Akshat",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron .",

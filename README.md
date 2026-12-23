@@ -111,6 +111,8 @@ You need Node.js 22 or newer.
 
 The full commit history is here, including the parts where it was called Sprig. Every commit says what it did, so go digging. Pull requests are very welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) tells you where to start.
 
+The code is under the [MIT License](LICENSE). Use it, change it, sell it, teach it to juggle. Just keep the copyright notice.
+
 If Cheapgeist saved you a subscription, a star would be lovely. It costs nothing, which is rather the theme.
 
 <sub>Cheapgeist is an independent project. None of the AI companies above made it, sponsor it or have probably heard of it. Their names belong to them.</sub>
