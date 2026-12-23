@@ -53,7 +53,7 @@ const prefs = { preload: path.join(DIST, 'preload.cjs'), sandbox: true, contextI
 function createWindow(show = true) {
   let b = {}; try { b = JSON.parse(fs.readFileSync(store.path('window.json'), 'utf8')); const d = screen.getDisplayMatching(b).workArea; if (b.x > d.x + d.width - 80 || b.y > d.y + d.height - 80) b = {}; } catch {}
   win = new BrowserWindow({ width: 1240, height: 820, ...b, minWidth: 420, minHeight: 520, show: false, backgroundColor: bg(), title: 'Sprig', icon: path.join(DIST, 'icon.png'), titleBarStyle: 'hidden', ...(process.platform === 'darwin' ? {} : { titleBarOverlay: overlay() }), webPreferences: prefs });
-  guard(win); win.loadURL('app://sprig/index.html'); if (show) win.once('ready-to-show', () => win.show());
+  guard(win); win.loadURL('app://sprig/index.html'); if (show) { const w = win; const t = setTimeout(() => { if (!w.isDestroyed()) w.show(); }, 5000); w.once('ready-to-show', () => { clearTimeout(t); w.show(); }); } // some graphics drivers never say they are ready
   win.on('close', (e) => { try { fs.writeFileSync(store.path('window.json'), JSON.stringify(win.getNormalBounds())); } catch {} if (!quitting && store.settings().tray && tray) { e.preventDefault(); win.hide(); } });
   win.webContents.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit') win.reload(); });
 }
