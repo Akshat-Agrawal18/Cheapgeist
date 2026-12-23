@@ -2,7 +2,7 @@
   "name": "sprig",
   "productName": "Sprig",
   "version": "1.1.0",
-  "description": "A calm, local-first desktop home for every AI model",
+  "description": "Your key. Your computer. Your AI. A free, private desktop AI app that works with any API key.",
   "main": "dist/main.cjs",
   "private": true,
   "author": "Akshat",
