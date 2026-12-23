@@ -78,7 +78,7 @@ async function* anthropic(o) {
     [/eager_input/, (b) => b.tools?.[0]?.eager_input_streaming ? (b.tools = b.tools.map(({ eager_input_streaming, ...t }) => t), true) : false],
     [/max_tokens/, (b) => b.max_tokens > 8192 ? (b.max_tokens = 8192, true) : false],
   ]);
-  const blocks = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end';
+  const blocks = [], usage = { in: 0, out: 0, cached: 0 }; let whole = false, stop = 'end';
   for await (const e of sse(res)) {
     if (e.type === 'message_start') { const u = e.message.usage; usage.cached = u.cache_read_input_tokens || 0; usage.written = u.cache_creation_input_tokens || 0; usage.in = u.input_tokens + usage.cached + usage.written; usage.out = u.output_tokens || 0; }
     else if (e.type === 'content_block_start') { const b = blocks[e.index] = { ...e.content_block }; if (b.type === 'tool_use') { b.json = ''; yield { type: 'tool_start', id: b.id, name: b.name }; } }
@@ -88,11 +88,12 @@ async function* anthropic(o) {
       else if (d.type === 'thinking_delta') { b.thinking = (b.thinking || '') + d.thinking; if (d.thinking) yield { type: 'thinking', delta: d.thinking }; }
       else if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
       else if (d.type === 'input_json_delta') { b.json += d.partial_json; yield { type: 'tool_delta', id: b.id, delta: d.partial_json }; }
-    } else if (e.type === 'message_delta') { if (e.usage?.output_tokens) usage.out = e.usage.output_tokens; const r = e.delta?.stop_reason; stop = r === 'max_tokens' ? 'length' : r === 'refusal' ? 'refusal' : r === 'tool_use' ? 'tools' : 'end'; }
+    } else if (e.type === 'message_delta') { whole = true; if (e.usage?.output_tokens) usage.out = e.usage.output_tokens; const r = e.delta?.stop_reason; stop = r === 'max_tokens' ? 'length' : r === 'refusal' ? 'refusal' : r === 'tool_use' ? 'tools' : 'end'; }
     else if (e.type === 'error') throw new ApiError(e.error?.type === 'overloaded_error' ? 529 : 500, JSON.stringify(e));
   }
   const calls = [];
   const data = blocks.filter(Boolean).map((b) => { if (b.type !== 'tool_use') return b; const { json, ...rest } = b; const a = parseArgs(json || JSON.stringify(b.input)); calls.push({ id: b.id, name: b.name, ...a }); return { ...rest, input: a.input }; }).filter((b) => b.type !== 'text' || b.text);
+  if (!whole) throw new Error('terminated'); // the line was cut before the answer was complete
   yield { type: 'done', stop, usage, calls: stop === 'tools' ? calls : [], raw: { kind: 'anthropic', model: o.model, data } };
 }
 const safeId = (id) => /^[\w-]{1,64}$/.test(id) ? id : 'call_' + createHash('sha1').update(String(id)).digest('hex').slice(0, 20);
@@ -118,7 +119,7 @@ async function* responses(o) {
     [/xhigh|effort/i, (b) => b.reasoning?.effort === 'xhigh' ? (b.reasoning = { ...b.reasoning, effort: 'high' }, true) : false],
     [/reasoning|effort/i, dropKey('reasoning')], [/encrypted|include/i, dropKey('include')],
   ]);
-  const raw = [], calls = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end'; const ids = {};
+  const raw = [], calls = [], usage = { in: 0, out: 0, cached: 0 }; let whole = false, stop = 'end'; const ids = {};
   for await (const e of sse(res)) {
     if (e.type === 'response.output_text.delta' || e.type === 'response.refusal.delta') yield { type: 'text', delta: e.delta };
     else if (e.type === 'response.reasoning_summary_text.delta') yield { type: 'thinking', delta: e.delta };
@@ -130,10 +131,11 @@ async function* responses(o) {
       if (it.type === 'function_call') { calls.push({ id: it.call_id, name: it.name, ...parseArgs(it.arguments) }); raw.push({ type: 'function_call', call_id: it.call_id, name: it.name, arguments: it.arguments }); }
       else if (it.type === 'reasoning' && it.encrypted_content) raw.push({ type: 'reasoning', summary: it.summary ?? [], encrypted_content: it.encrypted_content });
       else if (it.type === 'message') raw.push({ type: 'message', role: 'assistant', content: it.content, ...(it.phase ? { phase: it.phase } : {}) });
-    } else if (e.type === 'response.completed' || e.type === 'response.incomplete') { const u = e.response.usage; if (u) { usage.in = u.input_tokens; usage.out = u.output_tokens; usage.cached = u.input_tokens_details?.cached_tokens || 0; } if (e.type === 'response.incomplete') stop = e.response.incomplete_details?.reason === 'content_filter' ? 'refusal' : 'length'; }
+    } else if (e.type === 'response.completed' || e.type === 'response.incomplete') { whole = true; const u = e.response.usage; if (u) { usage.in = u.input_tokens; usage.out = u.output_tokens; usage.cached = u.input_tokens_details?.cached_tokens || 0; } if (e.type === 'response.incomplete') stop = e.response.incomplete_details?.reason === 'content_filter' ? 'refusal' : 'length'; }
     else if (e.type === 'response.failed') throw new ApiError(500, JSON.stringify({ error: e.response.error }));
     else if (e.type === 'error') throw new ApiError(500, JSON.stringify({ error: e.error ?? e }));
   }
+  if (!whole) throw new Error('terminated'); // the line was cut before the answer was complete
   yield { type: 'done', stop: calls.length && stop === 'end' ? 'tools' : stop, usage, calls: stop === 'end' ? calls : [], raw: { kind: 'responses', model: o.model, data: raw } };
 }
 
@@ -159,7 +161,7 @@ async function* chat(o) {
     [/reasoning|effort/i, (b) => dropKey('reasoning_effort')(b) || dropKey('reasoning')(b)], [/stream_options|include_usage/i, dropKey('stream_options')],
     [/tool|function/i, dropKey('tools')],
   ]);
-  const calls = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end', reasoning = '', details = [];
+  const calls = [], usage = { in: 0, out: 0, cached: 0 }; let whole = false, stop = 'end', reasoning = '', details = [];
   for await (const e of sse(res)) {
     if (e.error) throw new ApiError([e.error.status_code, e.error.code, e.error.status].map(Number).find((n) => n >= 400 && n < 600) || (/rate.?limit|RESOURCE_EXHAUSTED/i.test(JSON.stringify(e.error)) ? 429 : 500), JSON.stringify(e));
     const u = e.usage ?? e.x_groq?.usage; if (u) { usage.in = u.prompt_tokens || 0; usage.out = u.completion_tokens || 0; usage.cached = u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens ?? 0; if (typeof u.cost === 'number') usage.cost = u.cost; }
@@ -173,10 +175,11 @@ async function* chat(o) {
       if (!k) { k = calls[i] = { id: t.id || `call_${Date.now().toString(36)}${i}`, name: t.function?.name || '', json: '' }; yield { type: 'tool_start', id: k.id, name: k.name }; }
       if (t.function?.arguments) { const a = typeof t.function.arguments === 'string' ? t.function.arguments : JSON.stringify(t.function.arguments); k.json += a; yield { type: 'tool_delta', id: k.id, delta: a }; }
     }
-    if (c.finish_reason) stop = c.finish_reason === 'length' ? 'length' : c.finish_reason === 'content_filter' ? 'refusal' : 'end';
+    if (c.finish_reason) whole = true; if (c.finish_reason) stop = c.finish_reason === 'length' ? 'length' : c.finish_reason === 'content_filter' ? 'refusal' : 'end';
   }
   const done = calls.filter(Boolean).map(({ json, ...k }) => ({ ...k, ...parseArgs(json) }));
   const data = o.provider === 'deepseek' && reasoning ? { reasoning_content: reasoning } : details.length ? { reasoning_details: mergeDetails(details) } : {};
+  if (!whole) throw new Error('terminated'); // the line was cut before the answer was complete
   yield { type: 'done', stop: done.length && stop === 'end' ? 'tools' : stop, usage, calls: stop === 'end' ? done : [], raw: { kind: 'openai', model: o.model, data } };
 }
 function mergeDetails(ds) { const out = []; for (const d of ds) { const l = out.at(-1); if (l && l.type === d.type && l.index === d.index) { for (const k of ['text', 'summary', 'data']) if (d[k]) l[k] = (l[k] || '') + d[k]; if (d.signature) l.signature = d.signature; } else out.push({ ...d }); } return out; }
@@ -212,11 +215,11 @@ async function* gemini(o) {
   if (o.effort) { const e = o.effort === 'max' ? 'high' : o.effort; if (/gemini-2\.5/.test(o.model)) body.generationConfig.thinkingConfig.thinkingBudget = { low: 1024, medium: 8192, high: 24576 }[e]; else body.generationConfig.thinkingConfig.thinkingLevel = e; }
   if (o.tools?.length) body.tools = [{ functionDeclarations: o.tools.map((t) => ({ name: t.name, description: t.description, ...(Object.keys(t.schema.properties || {}).length ? { parameters: geminiSchema(t.schema) } : {}) })) }];
   const res = await postLenient(`${o.base}/models/${encodeURIComponent(o.model)}:streamGenerateContent?alt=sse`, { 'x-goog-api-key': o.key }, body, o.signal, [[/thinking|thought/i, dropKey('generationConfig')], [/function calling|tool/i, dropKey('tools')]]);
-  const data = [], calls = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end';
+  const data = [], calls = [], usage = { in: 0, out: 0, cached: 0 }; let whole = false, stop = 'end';
   for await (const e of sse(res)) {
     if (e.error) throw new ApiError([e.error.status_code, e.error.code, e.error.status].map(Number).find((n) => n >= 400 && n < 600) || (/rate.?limit|RESOURCE_EXHAUSTED/i.test(JSON.stringify(e.error)) ? 429 : 500), JSON.stringify(e));
     const u = e.usageMetadata; if (u) { usage.in = u.promptTokenCount || 0; usage.out = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); usage.cached = u.cachedContentTokenCount || 0; }
-    if (e.promptFeedback?.blockReason) stop = 'refusal';
+    if (e.promptFeedback?.blockReason) { stop = 'refusal'; whole = true; }
     const c = e.candidates?.[0]; if (!c) continue;
     for (const p of c.content?.parts || []) {
       if (p.thought) { if (p.text) yield { type: 'thinking', delta: p.text }; continue; }
@@ -225,8 +228,9 @@ async function* gemini(o) {
       if (p.text) yield { type: 'text', delta: p.text };
       if (p.functionCall) { const id = p.functionCall.id || `call_${Date.now().toString(36)}_${calls.length}`; calls.push({ id, native: p.functionCall.id, name: p.functionCall.name, input: p.functionCall.args || {} }); yield { type: 'tool_start', id, name: p.functionCall.name }; yield { type: 'tool_delta', id, delta: JSON.stringify(p.functionCall.args || {}) }; }
     }
-    if (c.finishReason && c.finishReason !== 'STOP') stop = c.finishReason === 'MAX_TOKENS' ? 'length' : /SAFETY|PROHIBITED|BLOCK|RECITATION/.test(c.finishReason) ? 'refusal' : stop;
+    if (c.finishReason) whole = true; if (c.finishReason && c.finishReason !== 'STOP') stop = c.finishReason === 'MAX_TOKENS' ? 'length' : /SAFETY|PROHIBITED|BLOCK|RECITATION/.test(c.finishReason) ? 'refusal' : stop;
   }
+  if (!whole) throw new Error('terminated'); // the line was cut before the answer was complete
   yield { type: 'done', stop: calls.length && stop === 'end' ? 'tools' : stop, usage, calls: stop === 'end' ? calls : [], raw: { kind: 'gemini', model: o.model, data } };
 }
 
@@ -241,14 +245,15 @@ async function* ollama(o) {
   if (o.effort) body.think = o.effort !== 'low';
   if (o.tools?.length) body.tools = o.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } }));
   const res = await postLenient(`${o.base}/api/chat`, {}, body, o.signal, [[/think/i, dropKey('think')], [/tool/i, dropKey('tools')]]);
-  const calls = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end';
+  const calls = [], usage = { in: 0, out: 0, cached: 0 }; let whole = false, stop = 'end';
   for await (const l of lines(res)) {
     if (!l.trim()) continue; const e = JSON.parse(l); if (e.error) throw new ApiError(500, l);
     if (e.message?.thinking) yield { type: 'thinking', delta: e.message.thinking };
     if (e.message?.content) yield { type: 'text', delta: e.message.content };
     for (const t of e.message?.tool_calls || []) { const id = `call_${Date.now().toString(36)}_${calls.length}`; calls.push({ id, name: t.function.name, input: t.function.arguments || {} }); yield { type: 'tool_start', id, name: t.function.name }; yield { type: 'tool_delta', id, delta: JSON.stringify(t.function.arguments || {}) }; }
-    if (e.done) { usage.in = e.prompt_eval_count || 0; usage.out = e.eval_count || 0; if (e.done_reason === 'length') stop = 'length'; }
+    if (e.done) { whole = true; usage.in = e.prompt_eval_count || 0; usage.out = e.eval_count || 0; if (e.done_reason === 'length') stop = 'length'; }
   }
+  if (!whole) throw new Error('terminated'); // the line was cut before the answer was complete
   yield { type: 'done', stop: calls.length && stop === 'end' ? 'tools' : stop, usage, calls: stop === 'end' ? calls : [], raw: { kind: 'ollama', model: o.model, data: null } };
 }
 

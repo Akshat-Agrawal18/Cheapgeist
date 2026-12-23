@@ -175,7 +175,7 @@ test('unparsable tool arguments are flagged as bad', async (t) => {
 });
 
 test('SSE split exactly inside a 4-byte character', async (t) => {
-  const bytes = Buffer.from(sseText([{ choices: [{ delta: { content: 'a🌿b' } }] }]));
+  const bytes = Buffer.from(sseText([{ choices: [{ delta: { content: 'a🌿b' }, finish_reason: 'stop' }] }]));
   const cut = bytes.indexOf(Buffer.from('🌿')) + 2;
   const s = await serve(t, async (_q, res) => { res.writeHead(200); res.write(bytes.subarray(0, cut)); await new Promise((r) => setTimeout(r, 40)); res.end(bytes.subarray(cut)); });
   assert.equal(joined(await collect(stream('openai', opts('openai', s.url))), 'text'), 'a🌿b');
@@ -282,4 +282,9 @@ test('listModels ollama', async (t) => {
 test('listModels with a bad key rejects with ApiError 401 for every kind', async (t) => {
   const s = await serve(t, (_q, res) => sendJson(res, 401, { error: { message: 'bad key' } }));
   for (const kind of Object.keys(WIRE)) await assert.rejects(listModels({ kind }, { key: 'K', base: s.url }), (e) => e instanceof ApiError && e.status === 401 && e.message === 'bad key');
+});
+
+test('an answer cut off before its end is reported, not passed off as complete', async (t) => {
+  const s = await serve(t, async (_q, res) => { res.writeHead(200); res.end(sseText([{ choices: [{ delta: { content: 'half' } }] }])); });
+  await assert.rejects(collect(stream('openai', opts('openai', s.url))), /terminated/);
 });
