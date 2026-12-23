@@ -17,7 +17,7 @@ export function createStore(root, crypt) {
     try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
     catch (e) { if (e.code !== 'ENOENT') { try { fs.copyFileSync(f, `${f}.damaged-${Date.now()}`); } catch {} try { return JSON.parse(fs.readFileSync(`${f}.bak`, 'utf8')); } catch {} } return dflt; }
   };
-  const write = (f, v) => { const t = `${f}.tmp`; fs.writeFileSync(t, JSON.stringify(v)); for (let i = 0; ; i++) { try { fs.renameSync(t, f); return; } catch (e) { if (i > 4) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20 * (i + 1)); } } };
+  const write = (f, v) => { const t = `${f}.tmp`; fs.writeFileSync(t, JSON.stringify(v)); if (/(settings|secrets|index|memory|connectors|providers|schedules)\.json$/.test(f) && fs.existsSync(f)) try { JSON.parse(fs.readFileSync(f, 'utf8')); fs.copyFileSync(f, `${f}.bak`); } catch {} for (let i = 0; ; i++) { try { fs.renameSync(t, f); return; } catch (e) { if (i > 4) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20 * (i + 1)); } } };
 
   let settings = { ...DEFAULTS, ...read(p('settings.json'), {}) };
   let index = read(p('index.json'), null) ?? rebuild();
@@ -43,7 +43,7 @@ export function createStore(root, crypt) {
     index: () => Object.values(index).sort((a, b) => b.updated - a.updated),
     chat: (id) => { checkId(id); if (live.has(id)) return live.get(id); const c = read(p('chats', `${id}.json`)); if (!c) return null; if (live.size > 30) for (const [k, v] of live) { if (!v.private && !v.busy) { live.delete(k); break; } } live.set(id, c); return c; },
     newChat: (v = {}) => { const c = { id: uid(), title: '', created: Date.now(), updated: Date.now(), messages: {}, leaf: null, artifacts: {}, ...v }; live.set(c.id, c); return c; },
-    saveChat: (c, touch = true) => { if (touch) c.updated = Date.now(); live.set(c.id, c); if (c.private) return; const { busy, ...rest } = c; write(p('chats', `${c.id}.json`), rest); index[c.id] = meta(c); write(p('index.json'), index); },
+    saveChat: (c, touch = true) => { checkId(c.id); if (touch) c.updated = Date.now(); live.set(c.id, c); if (c.private) return; const { busy, ...rest } = c; write(p('chats', `${c.id}.json`), rest); index[c.id] = meta(c); write(p('index.json'), index); },
     deleteChat: (id) => { const old = s.chat(id); for (const m of Object.values(old?.messages || {})) for (const f of m.files || []) if (f.owner === 'home') s.dropFile(f); live.delete(id); delete index[id]; fs.rmSync(p('chats', `${id}.json`), { force: true }); fs.rmSync(p('files', id), { recursive: true, force: true }); fs.rmSync(p('made', id), { recursive: true, force: true }); write(p('index.json'), index); },
     search: (q) => { const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return []; const out = []; for (const m of s.index()) { const c = s.chat(m.id); if (!c) continue; const texts = [c.title, ...Object.values(c.messages).map(plain)]; const all = texts.join('\n').toLowerCase(); if (!words.every((w) => all.includes(w))) continue; const hit = texts.slice(1).find((t) => t.toLowerCase().includes(words[0])) || ''; const at = Math.max(0, hit.toLowerCase().indexOf(words[0]) - 50); out.push({ ...m, snippet: hit.slice(at, at + 180).replace(/\s+/g, ' ') }); if (out.length >= 40) break; } return out; },
     // projects

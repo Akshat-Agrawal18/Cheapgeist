@@ -13,6 +13,7 @@ export function friendlyError(e, p) {
   const who = p?.name === 'On this computer' ? 'Ollama' : p?.name || 'The provider'; const m = e?.message || String(e);
   if (e instanceof ApiError) {
     if (e.status === 401 || (e.status === 403 && /key|auth|permission/i.test(m)) || /api key not valid|invalid api key/i.test(m)) return { title: `${who} did not accept your key`, text: 'It may have been deleted or copied without its last letters. Paste a fresh one and try again.', action: 'key', detail: m };
+    if (e.status === 429 && !/insufficient_quota|credit balance|out of credit|insufficient (balance|credit|funds)/i.test(m)) return { title: `${who} asks you to slow down`, text: 'You reached a limit on your account. Wait a minute and try again, or pick another model.', action: 'retry', detail: m };
     if (e.status === 402 || /credit|billing|insufficient|balance/i.test(m)) return { title: `Your ${who} account needs credit`, text: 'Add a little credit on their website, or switch to a free provider.', action: 'credit', detail: m };
     if (e.status === 429) return { title: `${who} asks you to slow down`, text: 'You reached a limit on your account. Wait a minute and try again, or pick another model.', action: 'retry', detail: m };
     if (e.status === 413 || /context|too (long|large|many tokens)|maximum.*tokens/i.test(m)) return { title: 'This chat is too long for this model', text: 'Start a new chat, remove a big file, or pick a model that can read more.', action: 'model', detail: m };
@@ -109,13 +110,13 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
       backup: (f) => { const b = (chat.undo ??= {})[msg.id] ??= {}; if (f in b || Object.keys(b).length > 200) return; try { const buf_ = fs.existsSync(f) ? fs.readFileSync(f) : null; if (buf_ && buf_.length > 5e6) return; if (buf_) { const dir = store.path('made', chat.id); fs.mkdirSync(dir, { recursive: true }); const n = `undo-${uid()}`; fs.writeFileSync(path.join(dir, n), buf_); b[f] = n; } else b[f] = null; } catch {} } };
     try {
       if (!c || !model) throw Object.assign(new Error('Pick a provider and model first.'), { setup: true });
-      const limit = contextOf(c, model), maxOut = modelInfo(c, model).maxOutput; const list = tools(ctx);
+      const limit = contextOf(c, model), maxOut = modelInfo(c, model).maxOutput;
       const sys = systemPrompt(chat, project, Math.min(limit * 0.35, 150000)); await compact(chat, c, model, limit * 0.7, sys, ac.signal);
       const base = history(chat, c, model, msg.parent); const steps = []; let s0 = 0;
       if (msg.parts.length) { s0 = Math.max(...msg.parts.map((p) => p.s)) + 1; const old = history(chat, c, model).at(-1); if (old.role === 'assistant') steps.push(...old.steps); }
       const max = s0 + (chat.folder ? 120 : chat.research ? 60 : 30); let step = s0, extra = [];
       for (; step < max; step++) {
-        let done; const defs = list.map(({ name, description, schema }) => ({ name, description, schema })); const openCalls = {};
+        let done; const list = tools(ctx); const defs = list.map(({ name, description, schema }) => ({ name, description, schema })); const openCalls = {};
         const messages = [...base, ...(steps.length ? [{ role: 'assistant', steps }] : []), ...extra];
         for await (const e of stream(c.p.kind, { provider, base: c.base, key: c.key, model, system: sys, messages, tools: modelInfo(c, model).tools === false ? [] : defs, effort, signal: ac.signal, context: limit, maxOutput: maxOut })) {
           if (e.type === 'text') add('text', step, e.delta); else if (e.type === 'thinking') add('think', step, e.delta);

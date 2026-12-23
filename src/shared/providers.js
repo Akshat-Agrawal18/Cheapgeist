@@ -71,7 +71,7 @@ export function detectProvider(key) {
   return PROVIDERS.find((p) => p.match?.test(k))?.id ?? null;
 }
 /** People paste keys with quotes, spaces, line breaks or a leading "Bearer". */
-export const cleanKey = (s) => String(s ?? '').replace(/^\s*(export\s+)?[A-Z_]+_API_KEY\s*=\s*/, '').replace(/^\s*Bearer\s+/i, '').replace(/["'`\s\u200b\ufeff]/g, '');
+export const cleanKey = (s) => String(s ?? '').replace(/^[\s"'`]+|[\s"'`]+$/g, '').replace(/^\s*(export\s+)?[A-Z_]+_API_KEY\s*=\s*/, '').replace(/^[\s"'`]*Bearer\s+/i, '').replace(/["'`\s\u200b\ufeff]/g, '');
 
 const NOT_CHAT = /embed|whisper|tts|speech|transcri|moderation|guard|rerank|dall-e|image|imagen|veo|sora|realtime|audio|live|ocr|aqa|robotics|computer-use|babbage|davinci|instruct-0|search-preview|lyria|voxtral|video|deep-research/i;
 export const isChatModel = (id) => !NOT_CHAT.test(id);

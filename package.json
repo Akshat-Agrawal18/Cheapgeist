@@ -30,6 +30,7 @@
     "mammoth": "^1.13.1",
     "marked": "^18.4.4",
     "mermaid": "^13.0.0",
+    "npm": "^12.2.3",
     "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.1",
     "pptxgenjs": "^4.0.1",

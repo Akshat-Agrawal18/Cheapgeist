@@ -14,7 +14,7 @@ export async function xlsxToText(buf) {
   for (const m of ((await get('xl/workbook.xml')) || '').matchAll(/<sheet\b[^>]*>/g)) {
     const t = rels[m[0].match(/r:id="([^"]+)"/)?.[1]]; const xml = t && await get(t.startsWith('/') ? t.slice(1) : `xl/${t}`); if (!xml) continue;
     const rows = [];
-    for (const r of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) { const cells = []; for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const col = [...(c[1].match(/r="([A-Z]+)/)?.[1] || '')].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1; const v = c[2]?.match(/<v[^>]*>([\s\S]*?)<\/v>/)?.[1]; const type = c[1].match(/t="(\w+)"/)?.[1]; const val = type === 's' ? shared[+v] : type === 'inlineStr' ? unxml(c[2]) : v !== undefined ? unxml(v) : ''; cells[col < 0 ? cells.length : col] = /[",\n]/.test(val ?? '') ? `"${val.replace(/"/g, '""')}"` : val ?? ''; } rows.push(Array.from(cells, (x) => x ?? '').join(',')); }
+    for (const r of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) { const cells = []; for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const col = [...(c[1].match(/r="([A-Z]+)/)?.[1] || '')].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1; const v = c[2]?.match(/<v[^>]*>([\s\S]*?)<\/v>/)?.[1]; const type = c[1].match(/t="(\w+)"/)?.[1]; const fx = c[2]?.match(/<f[^>]*>([\s\S]*?)<\/f>/)?.[1]; const val = v === undefined && fx ? `=${unxml(fx)}` : type === 's' ? shared[+v] : type === 'inlineStr' ? unxml(c[2]) : v !== undefined ? unxml(v) : ''; cells[col < 0 ? cells.length : col] = /[",\n]/.test(val ?? '') ? `"${val.replace(/"/g, '""')}"` : val ?? ''; } rows.push(Array.from(cells, (x) => x ?? '').join(',')); }
     out.push(`# Sheet: ${unxml(m[0].match(/name="([^"]*)"/)?.[1] || 'Sheet')}\n${rows.join('\n')}`);
   }
   return out.join('\n\n');
@@ -26,7 +26,7 @@ export function createExtractor(pdfToText) {
     const e = ext(name); const mime = MIME[e];
     if (mime?.startsWith('image/') && e !== 'svg') return { mime, text: '' };
     if (e === 'pdf') return { mime, text: await pdfToText(buf).catch(() => '') };
-    if (e === 'docx') return { mime, text: (await mammoth.convertToMarkdown({ buffer: buf })).value.replace(/!\[[^\]]*\]\(data:[^)]*\)/g, '').replace(/\\([.\-()!#+_*])/g, '$1') };
+    if (e === 'docx') return { mime, text: (await mammoth.convertToMarkdown({ buffer: buf })).value.replace(/!\[[^\]]*\]\(data:[^)]*\)/g, '').replace(/\\([!-/:-@[-`{-~])/g, '$1') };
     if (e === 'xlsx' || e === 'xlsm') return { mime: MIME.xlsx, text: await xlsxToText(buf) };
     if (e === 'pptx') return { mime, text: await pptxToText(buf) };
     if (buf.subarray(0, 8000).includes(0)) throw new Error(`Sprig can't read “.${e || 'this'}” files yet. Try a PDF, Word, Excel, PowerPoint, picture or text file.`);

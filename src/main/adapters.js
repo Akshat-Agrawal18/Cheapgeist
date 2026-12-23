@@ -161,7 +161,7 @@ async function* chat(o) {
   ]);
   const calls = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end', reasoning = '', details = [];
   for await (const e of sse(res)) {
-    if (e.error) throw new ApiError(e.error.code || 500, JSON.stringify(e));
+    if (e.error) throw new ApiError([e.error.status_code, e.error.code, e.error.status].map(Number).find((n) => n >= 400 && n < 600) || (/rate.?limit|RESOURCE_EXHAUSTED/i.test(JSON.stringify(e.error)) ? 429 : 500), JSON.stringify(e));
     const u = e.usage ?? e.x_groq?.usage; if (u) { usage.in = u.prompt_tokens || 0; usage.out = u.completion_tokens || 0; usage.cached = u.prompt_tokens_details?.cached_tokens ?? u.prompt_cache_hit_tokens ?? 0; if (typeof u.cost === 'number') usage.cost = u.cost; }
     const c = e.choices?.[0]; if (!c) continue; const d = c.delta ?? {};
     const r = d.reasoning_content ?? d.reasoning; if (typeof r === 'string' && r) { reasoning += r; yield { type: 'thinking', delta: r }; }
@@ -214,7 +214,7 @@ async function* gemini(o) {
   const res = await postLenient(`${o.base}/models/${encodeURIComponent(o.model)}:streamGenerateContent?alt=sse`, { 'x-goog-api-key': o.key }, body, o.signal, [[/thinking|thought/i, dropKey('generationConfig')], [/function calling|tool/i, dropKey('tools')]]);
   const data = [], calls = [], usage = { in: 0, out: 0, cached: 0 }; let stop = 'end';
   for await (const e of sse(res)) {
-    if (e.error) throw new ApiError(e.error.code || 500, JSON.stringify(e));
+    if (e.error) throw new ApiError([e.error.status_code, e.error.code, e.error.status].map(Number).find((n) => n >= 400 && n < 600) || (/rate.?limit|RESOURCE_EXHAUSTED/i.test(JSON.stringify(e.error)) ? 429 : 500), JSON.stringify(e));
     const u = e.usageMetadata; if (u) { usage.in = u.promptTokenCount || 0; usage.out = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); usage.cached = u.cachedContentTokenCount || 0; }
     if (e.promptFeedback?.blockReason) stop = 'refusal';
     const c = e.candidates?.[0]; if (!c) continue;

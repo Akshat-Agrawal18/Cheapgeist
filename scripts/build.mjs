@@ -11,4 +11,6 @@ await Promise.all([
 ]);
 fs.copyFileSync('node_modules/@tailwindcss/browser/dist/index.global.js', 'dist/frame/tailwind.js');
 fs.copyFileSync('src/preload.cjs', 'dist/preload.cjs'); fs.copyFileSync('src/ui/index.html', 'dist/ui/index.html'); fs.writeFileSync('dist/ui/util.html', '<!doctype html><script type="module" src="util.js"></script>');
+// npm travels along as one file, for connectors on computers that have no Node.js.
+{ const v = JSON.parse(fs.readFileSync('node_modules/npm/package.json')).version, f = `build/npm-${v}.zip`; if (!fs.existsSync(f)) { const { default: JSZip } = await import('jszip'); const z = new JSZip(); const walk = (d, r) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (['docs', 'man', '.bin'].includes(e.name) && e.isDirectory()) continue; const p = path.join(d, e.name), n = r ? `${r}/${e.name}` : e.name; e.isDirectory() ? walk(p, n) : z.file(n, fs.readFileSync(p)); } }; walk('node_modules/npm', ''); fs.writeFileSync(f, await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 9 } })); } fs.copyFileSync(f, 'dist/npm.zip'); }
 if (fs.existsSync('build/icon.png')) fs.copyFileSync('build/icon.png', 'dist/icon.png');

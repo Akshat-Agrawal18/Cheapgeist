@@ -6,7 +6,7 @@ export function isPrivate(ip) {
 }
 const testHosts = new Set((process.env.SPRIG_TEST_HOSTS || '').split(',').filter(Boolean));
 async function safe(url) {
-  const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) return false; if (testHosts.has(u.host)) return true; const h = u.hostname.replace(/^\[|\]$/g, '');
+  const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) return false; if (testHosts.has(u.host)) return true; const h = u.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (net.isIP(h)) return !isPrivate(h); if (!h.includes('.') || /\.(local|internal|localhost|lan|home)$/i.test(h)) return false;
   try { return !(await dns.lookup(h, { all: true })).some((x) => isPrivate(x.address)); } catch { return true; } // cannot resolve here: the page load will fail or go through a proxy
 }

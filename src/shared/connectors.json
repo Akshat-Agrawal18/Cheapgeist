@@ -1,0 +1,601 @@
+[
+ {
+  "id": "notion",
+  "name": "Notion",
+  "about": "Find and edit your pages",
+  "group": "Work",
+  "url": "https://mcp.notion.com/mcp",
+  "auth": "oauth",
+  "source": "https://developers.notion.com/guides/mcp/build-mcp-client",
+  "sure": true
+ },
+ {
+  "id": "linear",
+  "name": "Linear",
+  "about": "Keep track of tasks and bugs",
+  "group": "Work",
+  "url": "https://mcp.linear.app/mcp",
+  "auth": "oauth",
+  "source": "https://linear.app/docs/mcp",
+  "sure": true
+ },
+ {
+  "id": "github",
+  "name": "GitHub",
+  "about": "Look at your code, issues and pull requests",
+  "group": "Build",
+  "url": "https://api.githubcopilot.com/mcp/",
+  "auth": "key",
+  "key": {
+   "header": "Authorization",
+   "prefix": "Bearer ",
+   "page": "https://github.com/settings/personal-access-tokens/new"
+  },
+  "note": "GitHub does not let new apps register themselves, so paste a personal access token.",
+  "source": "https://github.com/github/github-mcp-server/blob/main/docs/host-integration.md",
+  "sure": true
+ },
+ {
+  "id": "atlassian",
+  "name": "Jira & Confluence",
+  "about": "Work with your tickets and team pages",
+  "group": "Work",
+  "url": "https://mcp.atlassian.com/v2/mcp",
+  "auth": "oauth",
+  "note": "127.0.0.1 redirects are allowed by default, but a company admin can restrict which apps connect.",
+  "source": "https://github.com/atlassian/atlassian-mcp-server",
+  "sure": true
+ },
+ {
+  "id": "slack",
+  "name": "Slack",
+  "about": "Read and send team chat messages",
+  "group": "Work",
+  "url": "https://mcp.slack.com/mcp",
+  "auth": "own-app",
+  "note": "Needs your own registered Slack app, and only internal or Marketplace apps are accepted.",
+  "source": "https://docs.slack.dev/ai/slack-mcp-server/",
+  "sure": true
+ },
+ {
+  "id": "gmail",
+  "name": "Gmail",
+  "about": "Search and draft your email",
+  "group": "Work",
+  "url": "https://gmailmcp.googleapis.com/mcp/v1",
+  "auth": "own-app",
+  "note": "You must create your own OAuth client in Google Auth Platform (console.cloud.google.com).",
+  "source": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+  "sure": true
+ },
+ {
+  "id": "google-drive",
+  "name": "Google Drive",
+  "about": "Find and read your files",
+  "group": "Files",
+  "url": "https://drivemcp.googleapis.com/mcp/v1",
+  "auth": "own-app",
+  "note": "You must create your own OAuth client in Google Auth Platform (console.cloud.google.com).",
+  "source": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+  "sure": true
+ },
+ {
+  "id": "google-calendar",
+  "name": "Google Calendar",
+  "about": "See and plan your events",
+  "group": "Life",
+  "url": "https://calendarmcp.googleapis.com/mcp/v1",
+  "auth": "own-app",
+  "note": "You must create your own OAuth client in Google Auth Platform (console.cloud.google.com).",
+  "source": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+  "sure": true
+ },
+ {
+  "id": "microsoft-365",
+  "name": "Microsoft 365",
+  "about": "Use your Outlook, Teams and work files",
+  "group": "Work",
+  "url": "https://workiq.svc.cloud.microsoft/mcp",
+  "auth": "own-app",
+  "note": "A work admin must register an app in Microsoft Entra, grant consent and turn on billing; personal accounts are not covered.",
+  "source": "https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/work-iq",
+  "sure": true
+ },
+ {
+  "id": "asana",
+  "name": "Asana",
+  "about": "Keep your projects and tasks tidy",
+  "group": "Work",
+  "url": "https://mcp.asana.com/v2/mcp",
+  "auth": "own-app",
+  "note": "Create an MCP app in the Asana developer console and paste its client ID and secret.",
+  "source": "https://developers.asana.com/docs/connecting-mcp-clients-to-asanas-v2-server",
+  "sure": true
+ },
+ {
+  "id": "monday",
+  "name": "monday.com",
+  "about": "Update your team boards",
+  "group": "Work",
+  "url": "https://mcp.monday.com/mcp",
+  "auth": "oauth",
+  "note": "A monday.com account admin must approve a new app before it connects.",
+  "source": "https://developer.monday.com/api-reference/docs/mcp-dynamic-client-registration",
+  "sure": true
+ },
+ {
+  "id": "clickup",
+  "name": "ClickUp",
+  "about": "Manage tasks and docs in one place",
+  "group": "Work",
+  "url": "https://mcp.clickup.com/mcp",
+  "auth": "oauth",
+  "source": "https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server",
+  "sure": true
+ },
+ {
+  "id": "trello",
+  "name": "Trello",
+  "about": "Move cards around your boards",
+  "group": "Work",
+  "url": "https://mcp.trello.com/v1",
+  "auth": "oauth",
+  "source": "https://support.atlassian.com/trello/docs/connect-trello-to-ai-assistants-with-trello-mcp/",
+  "sure": false
+ },
+ {
+  "id": "hubspot",
+  "name": "HubSpot",
+  "about": "Look up customers and deals",
+  "group": "Money",
+  "url": "https://mcp.hubspot.com",
+  "auth": "own-app",
+  "note": "Create a custom MCP connector in your HubSpot account and use its OAuth credentials.",
+  "source": "https://developers.hubspot.com/docs/apps/developer-platform/build-apps/integrate-with-hubspot-mcp-server",
+  "sure": true
+ },
+ {
+  "id": "salesforce",
+  "name": "Salesforce",
+  "about": "Check your sales records",
+  "group": "Money",
+  "url": "https://api.salesforce.com/platform/mcp/v1/platform/sobject-all",
+  "auth": "own-app",
+  "note": "An admin must turn on the server and give you a consumer key; sandbox orgs use a different address.",
+  "source": "https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/claude",
+  "sure": true
+ },
+ {
+  "id": "intercom",
+  "name": "Intercom",
+  "about": "Read your customer chats",
+  "group": "Work",
+  "url": "https://mcp.intercom.com/mcp",
+  "auth": "oauth",
+  "note": "This address is for US workspaces; EU uses mcp.eu.intercom.com and Australia is not supported.",
+  "source": "https://developers.intercom.com/docs/guides/mcp",
+  "sure": true
+ },
+ {
+  "id": "zapier",
+  "name": "Zapier",
+  "about": "Connect thousands of apps to each other",
+  "group": "Work",
+  "url": "https://mcp.zapier.com/api/v1/connect",
+  "auth": "key",
+  "key": {
+   "header": "Authorization",
+   "prefix": "Bearer ",
+   "page": "https://mcp.zapier.com"
+  },
+  "note": "Make the token under Settings, then API token; sign-in without a token is only for listed apps.",
+  "source": "https://docs.zapier.com/mcp/get-started/connect/other",
+  "sure": true
+ },
+ {
+  "id": "make",
+  "name": "Make",
+  "about": "Run your automations",
+  "group": "Work",
+  "url": "https://mcp.make.com/v2",
+  "auth": "oauth",
+  "source": "https://developers.make.com/mcp-server/connect-using-oauth",
+  "sure": false
+ },
+ {
+  "id": "canva",
+  "name": "Canva",
+  "about": "Make posters, slides and pictures",
+  "group": "Create",
+  "url": "https://api.canva.com/connect/v1/mcp",
+  "auth": "own-app",
+  "note": "Register an app in the Canva Developer Portal and add your redirect address.",
+  "source": "https://www.canva.dev/blog/developers/canva-mcp-ga/",
+  "sure": true
+ },
+ {
+  "id": "figma",
+  "name": "Figma",
+  "about": "Look at your app and web designs",
+  "group": "Create",
+  "url": "https://mcp.figma.com/mcp",
+  "auth": "blocked",
+  "note": "Figma only lets in apps on its own list.",
+  "source": "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation",
+  "sure": true
+ },
+ {
+  "id": "gamma",
+  "name": "Gamma",
+  "about": "Turn ideas into slides",
+  "group": "Create",
+  "url": "https://mcp.gamma.app/mcp",
+  "auth": "blocked",
+  "note": "Gamma must approve each new app first.",
+  "source": "https://developers.gamma.app/mcp/gamma-mcp-server",
+  "sure": true
+ },
+ {
+  "id": "miro",
+  "name": "Miro",
+  "about": "Draw and plan on a shared whiteboard",
+  "group": "Create",
+  "url": "https://mcp.miro.com/",
+  "auth": "oauth",
+  "source": "https://developers.miro.com/docs/miro-mcp-server-frequently-asked-questions",
+  "sure": true
+ },
+ {
+  "id": "box",
+  "name": "Box",
+  "about": "Find files stored in Box",
+  "group": "Files",
+  "url": "https://mcp.box.com",
+  "auth": "own-app",
+  "note": "A Box admin must create a client ID and secret in the Admin Console.",
+  "source": "https://developer.box.com/guides/box-mcp/remote/",
+  "sure": true
+ },
+ {
+  "id": "dropbox",
+  "name": "Dropbox",
+  "about": "Find files in your Dropbox",
+  "group": "Files",
+  "url": "https://mcp.dropbox.com/mcp",
+  "auth": "own-app",
+  "note": "Only a few trusted apps sign in directly; others need your own Dropbox app key and secret.",
+  "source": "https://help.dropbox.com/integrations/connect-dropbox-mcp-server",
+  "sure": true
+ },
+ {
+  "id": "airtable",
+  "name": "Airtable",
+  "about": "Sort and search your tables",
+  "group": "Work",
+  "url": "https://mcp.airtable.com/mcp",
+  "auth": "oauth",
+  "source": "https://airtable.com/developers/agents/mcp/other",
+  "sure": true
+ },
+ {
+  "id": "todoist",
+  "name": "Todoist",
+  "about": "Keep your to-do list",
+  "group": "Life",
+  "url": "https://ai.todoist.net/mcp",
+  "auth": "oauth",
+  "source": "https://github.com/Doist/todoist-mcp",
+  "sure": false
+ },
+ {
+  "id": "stripe",
+  "name": "Stripe",
+  "about": "Check payments and customers",
+  "group": "Money",
+  "url": "https://mcp.stripe.com",
+  "auth": "oauth",
+  "source": "https://docs.stripe.com/mcp",
+  "sure": true
+ },
+ {
+  "id": "paypal",
+  "name": "PayPal",
+  "about": "Send invoices and check payments",
+  "group": "Money",
+  "url": "https://mcp.paypal.com/http",
+  "auth": "oauth",
+  "source": "https://developer.paypal.com/ai-tools/mcp-server",
+  "sure": false
+ },
+ {
+  "id": "square",
+  "name": "Square",
+  "about": "See your shop sales",
+  "group": "Money",
+  "url": "https://mcp.squareup.com/mcp",
+  "auth": "blocked",
+  "note": "Square only lets in apps on its own list.",
+  "source": "https://developer.squareup.com/docs/mcp",
+  "sure": true
+ },
+ {
+  "id": "vercel",
+  "name": "Vercel",
+  "about": "Check your websites and releases",
+  "group": "Build",
+  "url": "https://mcp.vercel.com",
+  "auth": "blocked",
+  "note": "Vercel only lets in apps it has approved.",
+  "source": "https://vercel.com/docs/agent-resources/vercel-mcp",
+  "sure": true
+ },
+ {
+  "id": "netlify",
+  "name": "Netlify",
+  "about": "Put websites online",
+  "group": "Build",
+  "url": "https://mcp.netlify.com/mcp",
+  "auth": "oauth",
+  "source": "https://docs.netlify.com/welcome/build-with-ai/netlify-mcp-server",
+  "sure": false
+ },
+ {
+  "id": "cloudflare-docs",
+  "name": "Cloudflare Docs",
+  "about": "Look up Cloudflare help pages",
+  "group": "Learn",
+  "url": "https://docs.mcp.cloudflare.com/mcp",
+  "auth": "none",
+  "source": "https://github.com/cloudflare/mcp-server-cloudflare/tree/main/apps/docs-ai-search",
+  "sure": true
+ },
+ {
+  "id": "cloudflare",
+  "name": "Cloudflare",
+  "about": "Manage your sites and services",
+  "group": "Build",
+  "url": "https://mcp.cloudflare.com/mcp",
+  "auth": "oauth",
+  "source": "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+  "sure": false
+ },
+ {
+  "id": "supabase",
+  "name": "Supabase",
+  "about": "Look after your app database",
+  "group": "Build",
+  "url": "https://mcp.supabase.com/mcp",
+  "auth": "oauth",
+  "source": "https://supabase.com/docs/guides/ai-tools/mcp",
+  "sure": true
+ },
+ {
+  "id": "neon",
+  "name": "Neon",
+  "about": "Work with your Postgres database",
+  "group": "Build",
+  "url": "https://mcp.neon.tech/mcp",
+  "auth": "oauth",
+  "source": "https://neon.com/docs/ai/neon-mcp-server",
+  "sure": false
+ },
+ {
+  "id": "sentry",
+  "name": "Sentry",
+  "about": "Find out why your app broke",
+  "group": "Build",
+  "url": "https://mcp.sentry.dev/mcp",
+  "auth": "oauth",
+  "source": "https://mcp.sentry.dev/",
+  "sure": true
+ },
+ {
+  "id": "posthog",
+  "name": "PostHog",
+  "about": "See how people use your app",
+  "group": "Build",
+  "url": "https://mcp.posthog.com/mcp",
+  "auth": "oauth",
+  "source": "https://posthog.com/docs/model-context-protocol/faq",
+  "sure": false
+ },
+ {
+  "id": "huggingface",
+  "name": "Hugging Face",
+  "about": "Find AI models and data",
+  "group": "Learn",
+  "url": "https://huggingface.co/mcp",
+  "auth": "key",
+  "note": "",
+  "source": "https://huggingface.co/docs/hub/en/oauth",
+  "sure": true,
+  "key": {
+   "header": "Authorization",
+   "prefix": "Bearer ",
+   "page": "https://huggingface.co/settings/tokens"
+  }
+ },
+ {
+  "id": "context7",
+  "name": "Context7",
+  "about": "Get fresh guides for code libraries",
+  "group": "Learn",
+  "url": "https://mcp.context7.com/mcp",
+  "auth": "none",
+  "note": "A free API key raises the usage limits.",
+  "source": "https://github.com/upstash/context7",
+  "sure": true
+ },
+ {
+  "id": "deepwiki",
+  "name": "DeepWiki",
+  "about": "Ask questions about public code",
+  "group": "Learn",
+  "url": "https://mcp.deepwiki.com/mcp",
+  "auth": "none",
+  "source": "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
+  "sure": true
+ },
+ {
+  "id": "exa",
+  "name": "Exa",
+  "about": "Search the web",
+  "group": "Learn",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": "none",
+  "note": "Free use is rate limited and may be refused over IPv6 or a proxy.",
+  "source": "https://exa.ai/docs/reference/exa-mcp",
+  "sure": true
+ },
+ {
+  "id": "firecrawl",
+  "name": "Firecrawl",
+  "about": "Search and read web pages",
+  "group": "Learn",
+  "url": "https://mcp.firecrawl.dev/v2/mcp",
+  "auth": "none",
+  "note": "Without a key there are daily limits.",
+  "source": "https://docs.firecrawl.dev/mcp-server/keyless",
+  "sure": true
+ },
+ {
+  "id": "tavily",
+  "name": "Tavily",
+  "about": "Research things on the web",
+  "group": "Learn",
+  "url": "https://mcp.tavily.com/mcp",
+  "auth": "oauth",
+  "source": "https://docs.tavily.com/documentation/mcp",
+  "sure": false
+ },
+ {
+  "id": "microsoft-learn",
+  "name": "Microsoft Learn",
+  "about": "Read Microsoft help and how-tos",
+  "group": "Learn",
+  "url": "https://learn.microsoft.com/api/mcp",
+  "auth": "none",
+  "source": "https://github.com/MicrosoftDocs/mcp",
+  "sure": true
+ },
+ {
+  "id": "granola",
+  "name": "Granola",
+  "about": "Look back at your meeting notes",
+  "group": "Work",
+  "url": "https://mcp.granola.ai/mcp",
+  "auth": "oauth",
+  "source": "https://docs.granola.ai/help-center/sharing/integrations/mcp",
+  "sure": true
+ },
+ {
+  "id": "fireflies",
+  "name": "Fireflies",
+  "about": "Search what was said in meetings",
+  "group": "Work",
+  "url": "https://api.fireflies.ai/mcp",
+  "auth": "oauth",
+  "source": "https://docs.fireflies.ai/getting-started/mcp-configuration",
+  "sure": false
+ },
+ {
+  "id": "webflow",
+  "name": "Webflow",
+  "about": "Edit your website",
+  "group": "Create",
+  "url": "https://mcp.webflow.com/mcp",
+  "auth": "oauth",
+  "source": "https://developers.webflow.com/mcp/reference/how-it-works",
+  "sure": false
+ },
+ {
+  "id": "wix",
+  "name": "Wix",
+  "about": "Manage your Wix site",
+  "group": "Create",
+  "url": "https://mcp.wix.com/mcp",
+  "auth": "oauth",
+  "source": "https://dev.wix.com/docs/api-reference/articles/wix-mcp/about-the-wix-mcp",
+  "sure": false
+ },
+ {
+  "id": "zoom",
+  "name": "Zoom",
+  "about": "Find meetings and recordings",
+  "group": "Work",
+  "url": "https://zoom.us/mcp/meeting/streamable",
+  "auth": "own-app",
+  "note": "Create a General app in the Zoom App Marketplace and use its client ID and secret.",
+  "source": "https://developers.zoom.us/docs/mcp/servers/",
+  "sure": true
+ },
+ {
+  "id": "calendly",
+  "name": "Calendly",
+  "about": "Set up times to meet",
+  "group": "Life",
+  "url": "https://mcp.calendly.com",
+  "auth": "oauth",
+  "note": "Calendly says localhost redirects may or may not be allowed, so sign-in could fail.",
+  "source": "https://developer.calendly.com/calendly-mcp-server",
+  "sure": true
+ },
+ {
+  "id": "git",
+  "name": "Git",
+  "about": "See and save changes to your code",
+  "group": "Build",
+  "command": "uvx",
+  "args": [
+   "mcp-server-git"
+  ],
+  "auth": "none",
+  "note": "Needs uv and Git installed.",
+  "source": "https://github.com/modelcontextprotocol/servers/tree/main/src/git",
+  "sure": true
+ },
+ {
+  "id": "playwright",
+  "name": "Browser",
+  "about": "Click around websites for you",
+  "group": "Computer",
+  "command": "npx",
+  "args": [
+   "-y",
+   "@playwright/mcp@latest"
+  ],
+  "auth": "none",
+  "source": "https://github.com/microsoft/playwright-mcp",
+  "sure": true
+ },
+ {
+  "id": "desktop-commander",
+  "name": "Desktop Commander",
+  "about": "Run commands and edit files on your computer",
+  "group": "Computer",
+  "command": "npx",
+  "args": [
+   "-y",
+   "@wonderwhy-er/desktop-commander@latest"
+  ],
+  "auth": "none",
+  "note": "This can run any command on your computer, so only allow actions you understand.",
+  "source": "https://github.com/wonderwhy-er/DesktopCommanderMCP",
+  "sure": true
+ },
+ {
+  "id": "shopify-dev",
+  "name": "Shopify Docs",
+  "about": "Look up how to build for Shopify",
+  "group": "Build",
+  "command": "npx",
+  "args": [
+   "-y",
+   "@shopify/dev-mcp@latest"
+  ],
+  "auth": "none",
+  "note": "Developer help only; it cannot see or manage your store.",
+  "source": "https://shopify.dev/docs/apps/build/ai-toolkit",
+  "sure": true
+ }
+]

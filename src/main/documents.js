@@ -50,7 +50,7 @@ export async function toPptx(slides, title) {
 export const printHtml = (md, title) => `<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${esc(title)}</title><style>body{font:11pt/1.55 Calibri,Segoe UI,Helvetica,sans-serif;color:#1E2421;margin:0}h1,h2,h3{line-height:1.25;break-after:avoid}h1{font-size:22pt}h2{font-size:15pt;margin-top:1.4em}table{border-collapse:collapse;width:100%}td,th{border:1px solid #C9D2CC;padding:6px 9px;text-align:left}th{background:#EBF0EC}pre{background:#EBF0EC;padding:10px;white-space:pre-wrap;font-size:9pt}blockquote{border-left:3px solid #2D4C45;margin-left:0;padding-left:14px;color:#5C6661}tr,pre{break-inside:avoid}</style>${marked.parse(md)}`;
 
 export async function makeFile({ filename, content = '', sheets, slides }, toPdf) {
-  const e = ext(filename);
+  const e = ext(filename.replace(/[. ]+$/, ''));
   if (e === 'docx') return toDocx(content);
   if (e === 'xlsx') { if (!Array.isArray(sheets) || !sheets.length) throw new Error('For .xlsx pass `sheets`: [{name, rows:[[...]]}]'); return toXlsx(sheets); }
   if (e === 'pptx') { if (!Array.isArray(slides) || !slides.length) throw new Error('For .pptx pass `slides`: [{title, bullets}]'); return toPptx(slides, filename.replace(/\.pptx$/i, '')); }
