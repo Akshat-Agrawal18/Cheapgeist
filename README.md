@@ -14,6 +14,8 @@ You need Node.js 22 or newer.
     npm start             # build and open the app
     npm test              # unit tests against pretend model servers
     npm run test:e2e      # drives the real window (on Linux: xvfb-run -a npm run test:e2e)
+    npm run test:hands    # plugins, Sprig's browser, mouse and keyboard (Linux needs xdotool, xterm, openbox)
+    npm run test:real     # a real model through Ollama, if it is running
     npm run dist:win      # makes the Windows installer in release/
 
 ## Where things are
@@ -21,6 +23,7 @@ You need Node.js 22 or newer.
 - `src/ui` everything you see
 - `src/shared/providers.js` the list of model providers
 - `src/shared/connectors.json` the connector directory
+- `src/shared/plugins.json` the plugins that come with Sprig
 - `docs/DESIGN.md` design notes
 
 ## Connectors
