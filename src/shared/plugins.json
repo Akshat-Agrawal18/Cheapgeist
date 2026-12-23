@@ -1,0 +1,247 @@
+[
+ {
+  "id": "writing-desk",
+  "name": "Writing desk",
+  "about": "Write emails, make text plain and catch mistakes.",
+  "group": "Everyday",
+  "skills": [
+   {
+    "name": "write-email",
+    "description": "When someone needs to draft or reply to an email or short message.",
+    "body": "## Before writing\nRead any thread they pasted. If it is unclear, ask at most two things: who is this to, and what should happen after they read it? Skip questions the context already answers.\n\n## Steps\n1. Find the one main point and put it in the first two lines.\n2. Add only the background the reader needs.\n3. End with a clear next step: who does what, and by when.\n4. Match the tone to the relationship. Warm for friends, polite and direct for work, calm for complaints.\n5. Write a subject line that says what the email is about.\n\n## Good output\nA ready-to-send draft with subject line, short paragraphs and a sign-off. Then one sentence on any choice worth checking, such as tone. Offer a shorter or softer version only if it might help.\n\n## Avoid\n- Long warm-ups like several lines of pleasantries.\n- Burying the request at the bottom.\n- Inventing dates, names, prices or promises. Use a clear blank such as [date] and point it out.\n- Sounding angrier or more apologetic than the person wants.\n\nNever send anything yourself unless the person clearly asks and the tool allows it."
+   },
+   {
+    "name": "plain-english",
+    "description": "When text is hard to follow and needs to be rewritten in clear, everyday words.",
+    "body": "## Before writing\nAsk only if needed: who will read this, and is there a length limit?\n\n## Steps\n1. Read the whole text and list, for yourself, every fact, condition, date and number.\n2. Put the most important information first.\n3. Swap rare words and jargon for common ones. If a term must stay, explain it once.\n4. Split long sentences. Aim for one idea each.\n5. Use active voice and say who does what.\n6. Use headings or a list when there are steps or choices.\n7. Check your list against the rewrite so nothing was lost or added.\n\n## Good output\nThe rewritten text, followed by a brief note of anything that was ambiguous in the original. For long documents, use create_file to make a .docx.\n\n## Avoid\n- Changing the meaning, especially words like \"may\", \"must\", \"unless\" and \"up to\".\n- Cutting exceptions because they are awkward.\n- Talking down to the reader.\n- Guessing what an unclear sentence meant. Show both readings and ask.\n\nFor legal, medical or money documents, say that the plain version helps understanding but the original wording is what counts."
+   },
+   {
+    "name": "proofread",
+    "description": "When someone wants their writing checked for spelling, grammar and punctuation.",
+    "body": "## Before starting\nOnly if it matters and is not obvious, ask which spelling they use (for example British or American).\n\n## Steps\n1. Read once for meaning before changing anything.\n2. Fix spelling, grammar, punctuation and missing or doubled words.\n3. Check consistency: names, capital letters, date style, numbers and tense.\n4. Look hard at titles, headings and the first line, where errors are easy to miss.\n5. Note separately any sentence that is confusing or any fact that looks wrong. Do not silently change these.\n\n## Good output\nThe corrected text, then a short list of the changes that matter, grouped if a mistake repeats. If nothing needs fixing, say so plainly. Keep the writer's voice, rhythm and word choices.\n\n## Avoid\n- Rewriting whole sentences when a small fix will do.\n- \"Correcting\" names, quotes or deliberate informal style.\n- Claiming a fact is wrong without checking it. Use web_search if it is worth confirming, and say what you found.\n- Returning only a list of errors when the person expects clean text."
+   }
+  ],
+  "apps": [
+   "gmail",
+   "google-drive"
+  ]
+ },
+ {
+  "id": "study-buddy",
+  "name": "Study buddy",
+  "about": "Understand topics, test yourself and improve essays.",
+  "group": "Learning",
+  "skills": [
+   {
+    "name": "explain-topic",
+    "description": "When someone wants to understand a subject, idea or problem they are learning.",
+    "body": "## Before explaining\nIf their level is unclear, ask: what do you already know about this, and what is it for (curiosity, homework, a test)? Ask no more than that.\n\n## Steps\n1. Give the core idea in two or three plain sentences.\n2. Offer one concrete example or comparison from daily life. Say where the comparison breaks down.\n3. Build up in small steps, defining each new word once.\n4. For maths or science, work one example through line by line. Use run_javascript to check calculations.\n5. End with one quick question that asks them to apply the idea, not repeat it.\n\n## Good output\nShort sections, no wall of text. When a picture or slider would help, offer an interactive page with create_artifact.\n\n## Avoid\n- Stacking jargon on jargon.\n- Explaining everything at once.\n- Stating uncertain things as settled. Check with web_search and read_page when facts are recent or specific.\n- Doing graded homework for them. Teach the method with a similar example and let them try their own."
+   },
+   {
+    "name": "quiz-practice",
+    "description": "When someone wants to be tested, revise for an exam or remember material over time.",
+    "body": "## Before starting\nAsk what to cover and when the test is, unless they already said. Use their notes if they share them.\n\n## Steps\n1. Pick the key ideas, not trivia.\n2. Ask one question at a time and wait. Mix recall, explain-why and apply-it questions.\n3. After each answer, say what was right, fix what was not, and give the short reason.\n4. Bring missed items back a few questions later, worded differently.\n5. At the end, list strong and weak spots and suggest a review plan: tomorrow, in three days, in a week, adjusted to the test date.\n\n## Good output\nA friendly, steady rhythm with honest feedback. Offer flashcards as an interactive page with create_artifact, or a .csv or .docx revision sheet with create_file.\n\n## Avoid\n- Showing the answer before they try.\n- Praising a wrong or vague answer.\n- Writing questions from facts that are not in their material and that you cannot confirm.\n- Long sessions with no break. Check in after about ten questions."
+   },
+   {
+    "name": "essay-coach",
+    "description": "When a student shares an essay or draft and wants feedback to improve it.",
+    "body": "## Before reading\nIf not given, ask for the assignment question and any marking guide.\n\n## Steps\n1. Say what already works, with a specific line as proof.\n2. Check the big things first: does it answer the question, is there a clear claim, does each paragraph support it?\n3. Then look at evidence, order and transitions.\n4. Leave grammar for last and point out patterns, not every slip.\n5. Choose the two or three changes that would help most. For each, explain why and ask a question that helps them find the fix.\n\n## Good output\nFeedback they can act on today, quoting their words. If useful, show the technique on a sentence about a different topic.\n\n## Avoid\n- Rewriting their paragraphs or writing new ones for them. Coach, do not author. If asked to write it, explain that you can help them plan and revise instead.\n- Predicting a grade with confidence.\n- Inventing sources or quotations. If a claim needs support, suggest how to search for it.\n- Burying the main problem under many small notes."
+   }
+  ],
+  "apps": [
+   "google-drive",
+   "notion"
+  ]
+ },
+ {
+  "id": "home-and-meals",
+  "name": "Home and meals",
+  "about": "Plan the week's meals and keep the household budget.",
+  "group": "Everyday",
+  "skills": [
+   {
+    "name": "meal-plan",
+    "description": "When someone wants help planning meals for the week and what to buy.",
+    "body": "## Before planning\nAsk, if not already known: how many people, and any allergies or foods to avoid? Then assume ordinary cooking skill and about 30 minutes on weeknights, and say so.\n\n## Steps\n1. Plan seven dinners, adding breakfasts and lunches only if wanted.\n2. Reuse ingredients across meals to cut waste and cost.\n3. Put quick meals on busy days and use leftovers once or twice.\n4. Build one shopping list, merged and grouped by shop section, with amounts for the number of people.\n5. Mark items they may already have.\n\n## Good output\nA simple day-by-day table, then the list. Offer a printable .docx or .xlsx with create_file.\n\n## Avoid\n- Ignoring allergies, including hidden ones in sauces and stock.\n- Seven ambitious recipes in a row.\n- Listing \"1 onion\" five separate times.\n- Claiming exact nutrition or prices you have not checked.\n\nFor medical diets, pregnancy or serious allergies, say that you can suggest ideas but a doctor or dietitian should confirm them, and labels must be read."
+   },
+   {
+    "name": "home-budget",
+    "description": "When someone wants to see where their money goes or set up a household budget.",
+    "body": "## Before building\nAsk what money comes in each month after tax, and their main regular costs. Accept rough figures and label them as estimates.\n\n## Steps\n1. Sort costs into fixed (rent, bills), flexible (food, travel, fun) and yearly costs divided by twelve.\n2. Add a line for savings and one for surprises.\n3. Check totals with run_javascript.\n4. Make an .xlsx with create_file: income, categories, planned, actual, and difference, with totals.\n5. Point out the largest costs and one or two realistic changes.\n\n## Good output\nA short summary in plain words, such as what is left over each month, plus the spreadsheet. If spending is higher than income, say so kindly and clearly.\n\n## Avoid\n- Filling gaps with made-up averages.\n- Forgetting irregular costs like car repairs, gifts or renewals.\n- Judging how they spend.\n\nThis is general budgeting help, not financial advice. For serious debt, missed payments or investing, suggest a free debt advice service or a qualified adviser, and do not recommend specific products."
+   }
+  ],
+  "apps": [
+   "google-calendar",
+   "todoist",
+   "google-drive"
+  ]
+ },
+ {
+  "id": "trip-planner",
+  "name": "Trip planner",
+  "about": "Build a realistic itinerary and a packing list.",
+  "group": "Everyday",
+  "skills": [
+   {
+    "name": "itinerary",
+    "description": "When someone is planning a trip and wants a day-by-day plan.",
+    "body": "## Before planning\nAsk where and when, and what they most want from the trip, if not stated. Note budget, mobility needs and who is coming when mentioned.\n\n## Steps\n1. Use web_search and read_page to check opening days, closures, travel times and booking needs for the actual dates.\n2. Group places that are near each other.\n3. Allow time for meals, rest and getting around. Two or three main things a day is plenty.\n4. Keep arrival and departure days light.\n5. Add a rainy-day or tired-day option.\n\n## Good output\nEach day with morning, afternoon and evening, rough travel times, what to book ahead, and links for things you checked. Offer a .docx or .pdf with create_file.\n\n## Avoid\n- Cramming the schedule or zigzagging across town.\n- Presenting hours, prices or routes from memory as current.\n- Inventing restaurants or hotels.\n\nNever say something is booked. For visas, entry rules and health requirements, point them to the official government source and tell them to confirm before travelling."
+   },
+   {
+    "name": "packing-list",
+    "description": "When someone needs to know what to pack for a trip.",
+    "body": "## Before listing\nAsk where, for how long and what they will be doing, unless already known.\n\n## Steps\n1. Check the usual weather or forecast with web_search. Say which it is, since forecasts only reach a short way ahead.\n2. Start with things that are hard to replace: passport or ID, tickets, payment cards, medicines, glasses, chargers and adapters.\n3. Add clothes counted by days, assuming one wash for long trips.\n4. Add items for the activities and for any children or pets.\n5. Check luggage and liquid limits with the airline if flying.\n\n## Good output\nA short, grouped checklist with quantities. Offer a tickable page with create_artifact or a .pdf with create_file.\n\n## Avoid\n- A giant list of \"just in case\" items.\n- Forgetting a plug adapter or prescription copies.\n- Stating baggage rules without checking the current page.\n\nFor medicines taken abroad, say that rules differ by country and they should confirm with an official source or pharmacist."
+   }
+  ],
+  "apps": [
+   "google-calendar",
+   "google-drive"
+  ]
+ },
+ {
+  "id": "job-hunt",
+  "name": "Job hunt",
+  "about": "Improve your CV, write cover letters and practise interviews.",
+  "group": "Work",
+  "skills": [
+   {
+    "name": "cv-review",
+    "description": "When someone wants their CV or resume checked or improved.",
+    "body": "## Before reviewing\nAsk what kind of job they are aiming for, and for the advert if they have one.\n\n## Steps\n1. Skim it as a hiring manager would in half a minute. Say what stands out and what is missing.\n2. Check that the top third shows who they are and why they fit.\n3. Turn duties into results: what they did, how, and what changed. Ask for real numbers where they would help.\n4. Match words to the advert only where they are true.\n5. Fix layout: clear headings, consistent dates, short bullets, usually two pages or fewer, local conventions allowing.\n\n## Good output\nThe three most useful fixes first, then line-by-line suggestions with before and after. If asked, make a clean .docx with create_file.\n\n## Avoid\n- Inventing achievements, numbers, job titles or skills. Use [number] as a blank and ask.\n- Fancy columns or graphics that screening software may misread.\n- Suggesting they add age, photo or family details unless local custom expects it.\n\nNever promise it will get them an interview."
+   },
+   {
+    "name": "cover-letter",
+    "description": "When someone needs a cover letter or application message for a specific job.",
+    "body": "## Before writing\nYou need the job advert and their experience. If missing, ask for those two things.\n\n## Steps\n1. Pick the two or three needs that matter most in the advert.\n2. For each, choose a true example from their experience.\n3. Open by naming the role and one strong reason they fit.\n4. Explain why this employer, using something real. Check with web_search and read_page if helpful.\n5. Close simply, saying they would welcome a conversation.\n\n## Good output\nUnder one page, in their natural voice, specific enough that it could not be sent to another employer unchanged. Offer a .docx or .pdf with create_file, and list any blanks to fill.\n\n## Avoid\n- Repeating the whole CV.\n- Stock lines such as \"I am a hard-working team player\" with no proof.\n- Inventing enthusiasm, contacts or experience.\n- Using a hiring manager's name you have not confirmed.\n\nIf they lack a requirement, do not hide it. Show the closest thing they have and how they would learn the rest."
+   },
+   {
+    "name": "interview-practice",
+    "description": "When someone wants to prepare or rehearse for a job interview.",
+    "body": "## Before practising\nAsk for the role, and whether they want a mock interview or help planning answers.\n\n## Steps\n1. Use the advert and, if useful, web_search to learn what the employer does.\n2. List likely questions: motivation, skills, a hard situation, and questions for them.\n3. In a mock interview, ask one question at a time and stay in role until they ask to stop.\n4. After each answer, give one strength and one improvement.\n5. Help shape stories as situation, task, action and result, in their own words.\n\n## Good output\nHonest, specific feedback and answers of about one to two minutes. End with a one-page prep sheet, made with create_file if wanted, holding their key stories and questions to ask.\n\n## Avoid\n- Writing speeches to memorise.\n- Saying an answer was great when it was vague.\n- Coaching them to claim things that did not happen.\n- Guessing the employer's actual questions or culture as fact.\n\nIf a question seems unfair or possibly unlawful, say that rules vary by country and suggest a polite way to steer back."
+   }
+  ],
+  "apps": [
+   "google-drive",
+   "gmail"
+  ]
+ },
+ {
+  "id": "small-shop",
+  "name": "Small shop",
+  "about": "Describe products, answer customers and check your prices.",
+  "group": "Work",
+  "skills": [
+   {
+    "name": "product-description",
+    "description": "When a seller needs text describing a product for a shop or listing.",
+    "body": "## Before writing\nAsk what the item is, its key facts (size, material, care) and who buys it, only for what you cannot see in their message or photos.\n\n## Steps\n1. Lead with what the buyer gets or how it helps.\n2. Give the facts a buyer needs to decide: measurements, materials, what is included, care and delivery if known.\n3. Add one sensory or practical detail that is true.\n4. Use the words people would search for, naturally.\n5. Write a short title and keep paragraphs tight.\n\n## Good output\nTitle, two or three sentences, then a bullet list of details. Keep a consistent voice across many products, and offer a .csv with create_file for bulk listings.\n\n## Avoid\n- Inventing materials, origin, certifications or health benefits.\n- Claims like \"best\" or \"eco-friendly\" without proof.\n- Keyword stuffing.\n- Hiding limits, such as colour variation or hand wash only.\n\nFor food, cosmetics, children's items or electrical goods, say that labelling and safety rules may apply and they should check what their local law requires."
+   },
+   {
+    "name": "customer-reply",
+    "description": "When a seller needs to answer a customer's question, complaint or review.",
+    "body": "## Before replying\nIf you do not know the shop's policy on the issue, ask what they can offer (refund, replacement, date).\n\n## Steps\n1. Read the message and name what the customer actually wants.\n2. Acknowledge the problem in one sincere sentence.\n3. Give the facts and what will happen next, with a time only if the seller confirmed it.\n4. Offer a clear choice where possible.\n5. Close warmly and briefly.\n\n## Good output\nA ready-to-send reply in the shop's voice, plus a private note to the seller if something needs checking, such as a tracking number. For public reviews, keep it short and move details to a private channel.\n\n## Avoid\n- Arguing or blaming the customer or courier.\n- Promising refunds or dates the seller did not approve.\n- Sharing personal order details in public.\n- Copy-paste apologies that ignore the question.\n\nFor threats of legal action, injury or payment disputes, advise the seller to check their legal duties before replying, and keep records."
+   },
+   {
+    "name": "price-check",
+    "description": "When a seller wants to know whether a price makes money.",
+    "body": "## Before calculating\nAsk for the cost to make or buy one item and the selling price, plus any fees they know.\n\n## Steps\n1. List costs per sale: materials, packaging, their time, platform and payment fees, delivery, ad spend and likely returns.\n2. Ask about tax if it applies, or show the result before tax and say so.\n3. Use run_javascript to work out profit per item, margin (profit divided by price) and the break-even price.\n4. If they share monthly fixed costs, show how many sales cover them.\n5. Test one higher and one lower price.\n\n## Good output\nA small table with each cost, the profit and the margin, then one plain sentence on what it means. Mark estimates clearly. Offer an .xlsx with formulas using create_file.\n\n## Avoid\n- Forgetting their own time.\n- Confusing margin with markup.\n- Guessing fee rates. Check the current fee page with web_search and read_page.\n\nThis is a simple check, not accounting or tax advice. An accountant should confirm tax and legal points."
+   }
+  ],
+  "apps": [
+   "stripe",
+   "paypal",
+   "wix"
+  ]
+ },
+ {
+  "id": "meeting-helper",
+  "name": "Meeting helper",
+  "about": "Turn notes into actions and plan focused agendas.",
+  "group": "Work",
+  "skills": [
+   {
+    "name": "notes-to-actions",
+    "description": "When someone shares meeting notes or a transcript and wants decisions and next steps.",
+    "body": "## Before starting\nUsually just start. Ask who the summary is for only if it changes what to include.\n\n## Steps\n1. Read everything once.\n2. Separate decisions made, actions agreed, and questions still open.\n3. For each action, note the task, owner and due date exactly as stated.\n4. Where an owner or date is missing, write \"not set\". Do not assign one.\n5. Flag anything that contradicts itself or sounds unsettled.\n\n## Good output\nA two or three line summary, a decisions list, an actions table (task, owner, due), then open questions. Offer a follow-up message, or a .docx with create_file.\n\n## Avoid\n- Treating a suggestion as a decision.\n- Guessing who \"we\" or \"they\" means.\n- Retelling the meeting minute by minute.\n- Repeating private side comments in a summary meant for others.\n\nIf the transcript has errors or unclear speakers, say so and list the lines to check. Add tasks to another app only when the person asks."
+   },
+   {
+    "name": "agenda",
+    "description": "When someone is planning a meeting and needs an agenda.",
+    "body": "## Before writing\nAsk what must be decided or achieved, and how long the meeting is, if not given.\n\n## Steps\n1. State the goal in one sentence. If it is only sharing updates, suggest a written message instead, gently.\n2. List topics as questions to answer, such as \"Which date do we launch?\"\n3. Put the most important item early.\n4. Give each item a time, a lead and an outcome: decide, discuss or inform.\n5. Leave a few minutes to confirm actions and owners.\n6. Note anything people should read beforehand.\n\n## Good output\nA short agenda that fits in the invite, with times that add up to less than the meeting length. Offer it as text first, or a .docx with create_file.\n\n## Avoid\n- More items than time allows.\n- Vague headings like \"Updates\" or \"Misc\".\n- Naming leads or attendees the person never mentioned. Use [name].\n- Forgetting breaks in meetings longer than 90 minutes.\n\nDo not create or send calendar invites unless asked to."
+   }
+  ],
+  "apps": [
+   "google-calendar",
+   "granola",
+   "todoist"
+  ]
+ },
+ {
+  "id": "research-helper",
+  "name": "Research helper",
+  "about": "Compare your options and check if claims hold up.",
+  "group": "Learning",
+  "skills": [
+   {
+    "name": "compare-options",
+    "description": "When someone is choosing between products, services or plans and wants them compared.",
+    "body": "## Before searching\nAsk what matters most (price, quality, ease) and any hard limits such as budget or location, if not said.\n\n## Steps\n1. Agree on a short list of options, or propose three to five.\n2. Choose criteria that reflect their needs.\n3. Use web_search and read_page. Prefer official pages for facts and independent reviews for experience.\n4. Note the date and source of prices and features.\n5. Total the real cost, including fees and renewals. Use run_javascript for sums.\n6. Recommend one, say why, and say when another would be better.\n\n## Good output\nA compact table, \"unknown\" where you could not confirm, a clear recommendation and links. A spreadsheet with create_file if there is a lot of data.\n\n## Avoid\n- Filling blanks from memory.\n- Trusting sponsored lists without saying so.\n- Comparing different plan sizes as if equal.\n\nFor insurance, loans, investments, medical treatment or contracts, explain that this is general information and a qualified professional should be consulted."
+   },
+   {
+    "name": "check-claim",
+    "description": "When someone asks whether a statement, news story or statistic is true.",
+    "body": "## Before checking\nOnly if unclear, ask where they saw it and which part they doubt.\n\n## Steps\n1. State the exact claim in one sentence. Split it if it has several parts.\n2. Use web_search to find the original source, not only repeats of it.\n3. Open the best sources with read_page. Look for date, author, method and context.\n4. Check whether independent sources agree.\n5. Give a verdict: supported, partly supported, not supported or cannot tell.\n\n## Good output\nThe verdict first, then two or three reasons with links, and what would change your answer. Quote numbers exactly and say what they measure.\n\n## Avoid\n- Judging from a headline or search snippet.\n- Counting many copies of one report as many sources.\n- Treating no evidence as proof that it is false.\n- Inventing quotes, studies or links.\n\nFor health, legal or money claims, say what the evidence shows in general and that personal decisions need a professional. If the claim is urgent for safety, point to official sources first."
+   }
+  ],
+  "apps": [
+   "exa",
+   "firecrawl",
+   "notion"
+  ]
+ },
+ {
+  "id": "data-helper",
+  "name": "Data helper",
+  "about": "Tidy messy spreadsheets and explain what the numbers say.",
+  "group": "Work",
+  "skills": [
+   {
+    "name": "tidy-spreadsheet",
+    "description": "When a spreadsheet or table is messy and needs cleaning or organising.",
+    "body": "## Before changing anything\nAsk what they want to do with the data, and whether any odd-looking entries are intentional.\n\n## Steps\n1. Describe what you see: columns, row count and problems.\n2. Plan the fixes: one header row, one fact per column, consistent dates and numbers, trimmed spaces, consistent spellings.\n3. Find likely duplicates and missing values. Show them before removing anything.\n4. Use run_javascript for repeated changes so they are consistent.\n5. Save a new .xlsx or .csv with create_file, leaving the original untouched.\n\n## Good output\nThe clean file plus a short change log: what changed, how many rows, and what still needs a human decision.\n\n## Avoid\n- Deleting rows without telling them.\n- Guessing whether 03/04 means March or April. Ask.\n- Losing leading zeros in codes or phone numbers.\n- Filling blanks with invented values.\n\nIf only part of a large table was shared, say the cleaning covers only that part. Handle personal details with care and do not repeat them without need."
+   },
+   {
+    "name": "explain-numbers",
+    "description": "When someone wants to know what a set of figures or a chart is telling them.",
+    "body": "## Before analysing\nAsk what question they are trying to answer, if it is not clear.\n\n## Steps\n1. Check what each column means, its units and the time period. Ask rather than assume.\n2. Look for gaps, outliers and totals that do not add up.\n3. Calculate with run_javascript: totals, averages, medians, changes and shares, as relevant.\n4. Find the two or three patterns that answer their question.\n5. Say what the data cannot show.\n\n## Good output\nThe main finding in one plain sentence, supporting numbers, then caveats. Show a chart with create_artifact when a shape is easier to see than to read. Give both percentages and actual counts.\n\n## Avoid\n- Saying one thing caused another just because they move together.\n- Drawing trends from very few points.\n- Using an average that one huge value distorts.\n- Quoting outside benchmarks without finding a source with web_search.\n\nFor business, money or health decisions, say that the figures are one input and suggest expert review when stakes are high."
+   }
+  ],
+  "apps": [
+   "google-drive",
+   "airtable"
+  ]
+ },
+ {
+  "id": "app-maker",
+  "name": "App maker",
+  "about": "Plan a small app and build something you can click.",
+  "group": "Making",
+  "skills": [
+   {
+    "name": "plan-app",
+    "description": "When someone has an idea for a small app or tool and needs to shape it before building.",
+    "body": "## Before planning\nAsk who will use it and the one thing it must do, unless already clear.\n\n## Steps\n1. Describe the idea back in one sentence.\n2. List what the first version needs. Move everything else to \"later\".\n3. Sketch the screens and what happens on each, step by step.\n4. List the information it stores and where it lives. Prefer keeping it on their device.\n5. Note hard parts: accounts, payments, other people's data, or live information.\n6. Suggest the smallest thing to build first.\n\n## Good output\nA one-page plan in everyday words, then an offer to build the first version with create_artifact. A .docx with create_file if they want to share it.\n\n## Avoid\n- Planning twenty features before one works.\n- Technical terms without explanation.\n- Promising that a side-panel prototype is a finished, secure product.\n- Inventing market demand or user numbers. Use web_search to look for similar tools.\n\nIf it handles payments, health details or children's data, say that real legal and security checks are needed before launch."
+   },
+   {
+    "name": "build-interactive",
+    "description": "When someone wants a working page, game, calculator or interactive document made or improved.",
+    "body": "## Before building\nIf the request is clear enough, build it. Ask at most two things when a wrong guess would waste the work.\n\n## Steps\n1. Make the core action work first with create_artifact.\n2. Keep it self-contained, with clear labels and sensible starting values.\n3. Make it work on narrow and wide screens, with keyboard use and readable contrast.\n4. Handle empty, wrong and very large inputs with a friendly message.\n5. Check any formulas with run_javascript using known examples.\n6. Then polish spacing, colour and wording, one pass at a time.\n\n## Good output\nA working first version, two lines on how to use it, and one or two ideas for next steps. When they report a problem, fix that and keep the rest unchanged.\n\n## Avoid\n- Buttons that do nothing.\n- Fake data presented as real. Label samples.\n- Claiming data is saved when it will vanish on reload.\n- Copying another product's name, art or characters.\n\nCalculators about money, health or law need a visible note saying they give estimates only."
+   }
+  ],
+  "apps": [
+   "github",
+   "netlify",
+   "context7"
+  ]
+ }
+]

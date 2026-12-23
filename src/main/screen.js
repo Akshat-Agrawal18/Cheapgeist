@@ -1,0 +1,77 @@
+// Mouse and keyboard, only after the person turns it on, and only while a banner says so. Esc stops it at once.
+import { spawn, execFile } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+/** Windows virtual key codes and the matching X11 names. */
+const KEYS = { enter: [13, 'Return'], tab: [9, 'Tab'], escape: [27, 'Escape'], space: [32, 'space'], backspace: [8, 'BackSpace'], delete: [46, 'Delete'], insert: [45, 'Insert'], home: [36, 'Home'], end: [35, 'End'], pageup: [33, 'Prior'], pagedown: [34, 'Next'], up: [38, 'Up'], down: [40, 'Down'], left: [37, 'Left'], right: [39, 'Right'], ctrl: [17, 'ctrl'], alt: [18, 'alt'], shift: [16, 'shift'], '+': [187, 'plus'], '-': [189, 'minus'], ',': [188, 'comma'], '.': [190, 'period'], '/': [191, 'slash'] };
+const ALSO = { return: 'enter', esc: 'escape', del: 'delete', control: 'ctrl', cmd: 'ctrl', option: 'alt', arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', plus: '+', minus: '-' };
+export function parseKeys(text) {
+  const parts = String(text).trim().toLowerCase().replace(/\+\+$/, '+plus').split(/\s*\+\s*/).map((k) => ALSO[k] || k); if (!parts[0] || parts.length > 4) throw new Error('Write keys like ctrl+s or enter.');
+  if (parts.some((k) => /^(win|windows|super|meta)$/.test(k))) throw new Error('The Windows key is not available. Use screen_open to start an app.');
+  const out = parts.map((k) => { if (KEYS[k]) return KEYS[k]; if (/^[a-z0-9]$/.test(k)) return [k.toUpperCase().charCodeAt(0), k]; const f = /^f([1-9]|1[0-2])$/.exec(k); if (f) return [111 + +f[1], k.toUpperCase()]; throw new Error(`There is no key called ${k}.`); });
+  if (parts.includes('ctrl') && parts.includes('alt') && parts.includes('delete')) throw new Error('That key combination belongs to the person.'); return { codes: out.map((x) => x[0]), names: out.map((x) => x[1]), escape: parts.includes('escape') };
+}
+/** Programs that can run anything or hold secrets. Sprig never presses or types in these. */
+export const offLimits = (name = '') => /^(cmd|powershell|powershell_ise|pwsh|windowsterminal|openconsole|conhost|wt|bash|wsl|mintty|putty|alacritty|wezterm(-gui)?|regedit|mmc|taskmgr|gpedit|consent|1password|bitwarden|keepass|keepassxc|lastpass|dashlane|nordpass|protonpass|enpass|xterm|gnome-terminal.*|konsole|xfce4-terminal)$/i.test(name.replace(/\.exe$/i, ''));
+/** From a point on the picture the model saw to a point on the real screen. */
+export const toScreen = (x, y, pic, rect) => { if (!(x >= 0 && y >= 0 && x <= pic.width && y <= pic.height)) throw new Error(`That point is outside the picture (${pic.width} by ${pic.height}).`); return [Math.round(rect.x + Math.min(x, pic.width - 1) / pic.width * rect.width), Math.round(rect.y + Math.min(y, pic.height - 1) / pic.height * rect.height)]; };
+
+/** Windows: one quiet PowerShell process that takes a line and answers with a line. */
+function windowsHands(dir, HANDS) {
+  let ps, buf = '', waiting = null, queue = Promise.resolve(); const file = path.join(dir, 'hands.ps1');
+  const begin = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, `\ufeff${HANDS}`); ps = spawn(process.env.SPRIG_PWSH || 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); const me = ps; buf = ''; me.stdout.setEncoding('utf8'); me.stdin.on('error', () => {}); me.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) { const w = waiting; waiting = null; w?.ok(l); } } }); const gone = () => { if (ps === me) { ps = null; const w = waiting; waiting = null; w?.no(new Error('Windows did not let Sprig use the mouse and keyboard. A security rule on this computer may block it.')); } }; me.on('error', gone); me.on('exit', gone); };
+  const ask = (line, ms = 30000) => { const r = queue.then(() => new Promise((ok, no) => { if (!ps) begin(); const t = setTimeout(() => { waiting = null; ps?.kill(); no(new Error('The computer did not answer in time.')); }, ms); waiting = { ok: (l) => { clearTimeout(t); l.startsWith('err ') ? no(new Error(l.slice(4))) : ok(l.replace(/^ok ?/, '')); }, no: (e) => { clearTimeout(t); no(e); } }; ps.stdin.write(`${line}\n`); })); queue = r.catch(() => {}); return r; };
+  const who = (s) => { const [pid, name, cls, title] = s.split('\t'); return { pid: +pid, name: name || '', cls: cls || '', title: title || '' }; };
+  return { at: async (x, y) => who(await ask(`at ${x} ${y}`)), front: async () => who(await ask('front')), click: (x, y, b, n) => ask(`click ${x} ${y} ${b} ${n}`), drag: (a, b, c, d) => ask(`drag ${a} ${b} ${c} ${d}`), scroll: (x, y, n) => ask(`scroll ${x} ${y} ${n}`), type: (t) => ask(`type ${b64(t)}`), keys: (k) => ask(`keys ${k.codes.join(',')}`), apps: async () => JSON.parse(Buffer.from(await ask('apps', 60000), 'base64').toString('utf8') || '[]'), open: (id) => ask(`open ${b64(id)}`), end: () => { ps?.stdin.end(); ps = null; } };
+}
+/** Linux with xdotool. Used for development and tests. */
+function linuxHands() {
+  const x = (...a) => new Promise((ok, no) => execFile('xdotool', a.map(String), { timeout: 15000 }, (e, out) => e ? no(new Error(e.code === 'ENOENT' ? 'Mouse and keyboard control needs the xdotool package.' : 'The computer did not accept that.')) : ok(out.trim())));
+  const who = async (id) => { const pid = +(await x('getwindowpid', id).catch(() => 0)); let name = ''; try { name = fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim(); } catch {} return { pid, name, cls: '', title: await x('getwindowname', id).catch(() => '') }; };
+  const move = async (a, b) => { await x('mousemove', a, b); };
+  return { at: async (a, b) => { await move(a, b); const m = /WINDOW=(\d+)/.exec(await x('getmouselocation', '--shell')); const w = await who(m[1]); if (w.pid) return w; const kids = await new Promise((r) => execFile('xwininfo', ['-id', m[1], '-tree'], (e, out) => r(e ? [] : [...out.matchAll(/^\s+(0x[0-9a-f]+)/gm)].map((k) => k[1])))); for (const k of kids) { const c = await who(+k); if (c.pid) return c; } return w; }, front: async () => who(await x('getwindowfocus')), click: async (a, b, k, n) => { await move(a, b); await x('click', '--repeat', n, '--delay', 80, { left: 1, middle: 2, right: 3 }[k]); }, drag: async (a, b, c, d) => { await move(a, b); await x('mousedown', 1); await move(c, d); await x('mouseup', 1); }, scroll: async (a, b, n) => { await move(a, b); await x('click', '--repeat', Math.abs(n), n > 0 ? 5 : 4); }, type: (t) => x('type', '--delay', 8, '--', t), keys: (k) => x('key', k.names.join('+')), apps: async () => [], open: async () => { throw new Error('Opening apps only works on Windows.'); }, end: () => {} };
+}
+
+export function createScreen({ dir, script, electron, hide, back, onStop }) {
+  const { desktopCapturer, screen, globalShortcut, BrowserWindow } = electron; const hands = process.platform === 'win32' || process.env.SPRIG_PWSH ? windowsHands(dir, script) : linuxHands();
+  let owner = null, banner = null, last = null, queue = Promise.resolve(), apps = null; const stopKey = () => { try { return globalShortcut.register('Escape', () => { const o = owner; finish(o); if (o) onStop(o); }); } catch { return false; } };
+  async function begin(chat) {
+    if (owner && owner !== chat) throw new Error('Sprig is already using the computer in another chat.'); const fresh = !owner; owner = chat; if (await hide() || fresh) await wait(300); if (!fresh) return;
+    if (!stopKey()) { finish(chat); throw new Error('Another app is using the Esc key, so Sprig could not set up its stop button. Close that app and try again.'); }
+    const d = screen.getPrimaryDisplay().workArea; banner = new BrowserWindow({ width: 430, height: 46, x: Math.round(d.x + (d.width - 430) / 2), y: d.y + 8, frame: false, resizable: false, focusable: false, alwaysOnTop: true, skipTaskbar: true, show: false, transparent: true, hasShadow: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } }); banner.setAlwaysOnTop(true, 'screen-saver'); banner.setIgnoreMouseEvents(true); banner.setContentProtection(true); const w = banner;
+    w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent('<body style="margin:0;font:600 14px Segoe UI,system-ui,sans-serif;display:grid;place-items:center;height:100vh"><div style="background:#2D4C45;color:#F7F6F2;border-radius:22px;padding:10px 20px">Sprig is using your computer. Press Esc to stop.</div>')}`).catch(() => {}); w.showInactive();
+  }
+  function finish(chat) { if (!owner || owner !== chat) return; owner = null; last = null; globalShortcut.unregister('Escape'); if (banner && !banner.isDestroyed()) banner.destroy(); banner = null; back(); }
+  async function look(which = 0) {
+    const ds = screen.getAllDisplays(), main = screen.getPrimaryDisplay(); const order = [main, ...ds.filter((d) => d.id !== main.id)], d = order[which]; if (!d) throw new Error(`There ${ds.length === 1 ? 'is only one screen' : `are only ${ds.length} screens`}.`);
+    const k = Math.min(1, 1366 / d.bounds.width, 900 / d.bounds.height); const size = { width: Math.round(d.bounds.width * k), height: Math.round(d.bounds.height * k) }; const src = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size }); const s = src.find((x) => x.display_id === String(d.id)) || src[order.length === 1 ? 0 : which]; if (!s || s.thumbnail.isEmpty()) throw new Error('Sprig could not see the screen.');
+    const pic = s.thumbnail.getSize(); const rect = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : { x: d.bounds.x * d.scaleFactor, y: d.bounds.y * d.scaleFactor, width: d.bounds.width * d.scaleFactor, height: d.bounds.height * d.scaleFactor }; last = { pic, rect };
+    const f = await hands.front().catch(() => null); return { text: `Picture of ${ds.length > 1 ? `screen ${which} of ${ds.length} (0 to ${ds.length - 1})` : 'the screen'}, ${pic.width} by ${pic.height}. In front: ${f?.title || 'unknown'}${f?.name ? ` (${f.name})` : ''}.`, images: [{ mime: 'image/jpeg', data: s.thumbnail.toJPEG(75).toString('base64') }] };
+  }
+  const check = (w, typing) => { if (w.pid === process.pid) throw new Error('Sprig does not press its own windows.'); if (offLimits(w.name) || (typing && w.cls === '#32770' && /^explorer$/i.test(w.name))) throw new Error(`Sprig never ${typing ? 'types' : 'presses'} in ${w.name || 'this program'}, to keep the computer safe. Ask the person to do this part.`); };
+  const spot = (x, y) => { if (!last) throw new Error('Look at the screen first with screen_look.'); return toScreen(x, y, last.pic, last.rect); };
+  /** One action at a time; each gives back a fresh picture. */
+  const act = (c, f, pause = 700) => { const r = queue.then(async () => { if (c.signal.aborted) throw new Error('Stopped.'); await begin(c.chat.id); await f(); await wait(pause); if (c.signal.aborted || owner !== c.chat.id) throw new Error('Stopped.'); return look(); }); queue = r.then(() => {}, () => {}); return r; };
+  const findApp = async (name) => { apps ??= await hands.apps(); const q = name.trim().toLowerCase(); const hit = apps.find((a) => a.Name.toLowerCase() === q) || apps.filter((a) => a.Name.toLowerCase().includes(q)).sort((a, b) => a.Name.length - b.Name.length)[0]; if (!hit) throw new Error(`There is no app called “${name}” on this computer.`); if (offLimits(hit.Name.replace(/\s/g, '')) || /command prompt|powershell|terminal|registry|git bash|\bwsl\b|ubuntu|run$/i.test(hit.Name)) throw new Error(`Sprig does not open ${hit.Name}.`); return hit; };
+  return {
+    finish, end: () => { finish(owner); hands.end(); }, active: () => owner,
+    look: (c, which) => act(c, async () => {}, 50).then((r) => which ? look(which) : r),
+    click: (c, a) => act(c, async () => { const [x, y] = spot(a.x, a.y); check(await hands.at(x, y)); await hands.click(x, y, a.button || 'left', a.double ? 2 : 1); }),
+    drag: (c, a) => act(c, async () => { const p = spot(a.from_x, a.from_y), q = spot(a.to_x, a.to_y); check(await hands.at(...p)); check(await hands.at(...q)); await hands.drag(...p, ...q); }),
+    scroll: (c, a) => act(c, async () => { const [x, y] = spot(a.x, a.y); check(await hands.at(x, y)); await hands.scroll(x, y, (a.direction === 'up' ? -1 : 1) * Math.min(20, Math.max(1, a.amount || 5))); }),
+    type: (c, t) => act(c, async () => { if (t.length > 5000) throw new Error('That is too long to type at once.'); check(await hands.front(), true); await hands.type(t); }),
+    keys: (c, k) => { const p = parseKeys(k); return act(c, async () => { check(await hands.front(), true); if (p.escape) globalShortcut.unregister('Escape'); try { await hands.keys(p); await wait(150); } finally { if (p.escape) stopKey(); } }); },
+    findApp, open: (c, app) => act(c, async () => { await hands.open((await findApp(app)).AppID); }, 2500),
+  };
+}
+const S = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false }); const n = (description) => ({ type: 'number', description }); const str = (description) => ({ type: 'string', description });
+export function screenTools(s) {
+  const ask = () => ({ title: 'Use your mouse and keyboard?', detail: 'Sprig will see your screen, press and type for you. The pictures go to the brain you picked.', note: 'Close anything private first. A green banner shows while it works, and Esc stops it.', key: 'screen' }); const T = []; const add = (name, description, schema, run, q = ask) => T.push({ name, group: 'screen', description, schema, run, ask: q });
+  add('screen_look', 'See the person’s screen. Use the screen tools only for apps on this computer that no other tool can reach; prefer connectors, files and the browser tools. Every screen action also returns a new picture.', S({ screen: { type: 'integer', description: 'Which screen, 0 is the main one' } }, []), (a, c) => s.look(c, a.screen));
+  add('screen_click', 'Press at a point, measured in pixels on the latest picture. Ask the person before pressing anything that buys, sends, deletes or agrees to something.', S({ x: n('From the left'), y: n('From the top'), button: { type: 'string', enum: ['left', 'right', 'middle'] }, double: { type: 'boolean' } }, ['x', 'y']), (a, c) => s.click(c, a));
+  add('screen_type', 'Type text where the cursor is. Never type passwords, codes or card numbers.', S({ text: str('The text') }), (a, c) => s.type(c, a.text));
+  add('screen_key', 'Press keys together, such as ctrl+s, enter or alt+tab.', S({ keys: str('The keys') }), (a, c) => s.keys(c, a.keys));
+  add('screen_scroll', 'Scroll at a point.', S({ x: n('From the left'), y: n('From the top'), direction: { type: 'string', enum: ['down', 'up'] }, amount: n('Wheel clicks, 1 to 20') }, ['x', 'y', 'direction']), (a, c) => s.scroll(c, a));
+  add('screen_drag', 'Drag from one point to another.', S({ from_x: n('Start, from the left'), from_y: n('Start, from the top'), to_x: n('End, from the left'), to_y: n('End, from the top') }), (a, c) => s.drag(c, a));
+  add('screen_open', 'Open an installed app by its name in the Start menu.', S({ app: str('App name') }), (a, c) => s.open(c, a.app), async (a, c) => { const hit = await s.findApp(a.app); return { ...ask(), title: `Open ${hit.Name} and use it for you?`, key: `app:${hit.Name}` }; });
+  return T;
+}

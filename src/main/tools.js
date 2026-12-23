@@ -27,8 +27,8 @@ export function lineDiff(a, b) {
   out.push(...x.slice(x.length - e, x.length - e + 2).map((l) => ['=', l])); return out.slice(0, 400);
 }
 
-export function builtinTools({ store, web, extract, toPdf, runJs, mcp, notify }) {
-  const T = [];
+export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [] }) {
+  const T = [...hands];
   const add = (name, group, description, schema, run, o = {}) => T.push({ name, group, description, schema, run, ...o });
 
   add('create_artifact', 'artifacts', 'Show a finished, reusable piece of work in the side panel: a page or app (html, react), picture (svg), diagram (mermaid), document (markdown) or program (code). Use it for substantial content the person may keep, edit or run, not for short snippets. React: one default-exported component, no props; you may import react, recharts and lucide-react, and use Tailwind classes. HTML: one self-contained file. Artifacts cannot reach the network or browser storage.',
@@ -91,7 +91,7 @@ export function builtinTools({ store, web, extract, toPdf, runJs, mcp, notify })
   return (ctx) => {
     const st = store.settings(), g = new Set(['always']); if (st.artifacts) g.add('artifacts'); if (ctx.webOn) g.add('web');
     if (st.memory && !ctx.chat.private) g.add('memory'); if (st.pastChats && !ctx.chat.private) g.add('past'); if (store.skills().some((k) => !k.off)) g.add('skills');
-    if (ctx.project?.files.length) g.add('project'); if (ctx.chat.folder) g.add('work');
+    if (ctx.project?.files.length) g.add('project'); if (ctx.chat.folder) g.add('work'); if (st.browser && !ctx.chat.private) g.add('browser'); if (st.screen) g.add('screen');
     const own = T.filter((t) => g.has(t.group));
     const ext = mcp.tools().map((t) => ({ ...t, external: true, run: async (a, c) => { const r = await mcp.call(t, a, c.signal); if (r.isError) throw new Error(r.text || 'The connector reported a problem.'); return { text: clip(r.text), images: r.images }; }, ask: () => { const rule = t.connector.rules?.[t.tool]; return rule === 'always' ? null : { title: `Let ${t.connector.name} do this?`, detail: t.tool.replace(/[_-]/g, ' '), args: true, key: `mcp:${t.connector.id}:${t.tool}`, forever: true }; } }));
     if (ext.length <= 40) return [...own, ...ext];

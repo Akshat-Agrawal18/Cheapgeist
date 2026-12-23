@@ -16,7 +16,7 @@ export function createSignIn(store, openLink) {
     let verifier = ''; const port = door?.port || load(c).port || HOME_PORT;
     return {
       get redirectUrl() { return `http://localhost:${port}/callback`; },
-      get clientMetadata() { return { client_name: 'Sprig', redirect_uris: [this.redirectUrl], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', ...(c.scope ? { scope: c.scope } : {}) }; },
+      get clientMetadata() { return { client_name: 'Sprig', redirect_uris: [this.redirectUrl], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: /(^|\.)make\.com$/.test(new URL(c.url).hostname) ? 'client_secret_post' : 'none', /* Make only accepts apps with a secret */ ...(c.scope ? { scope: c.scope } : {}) }; },
       state: () => door?.state || '',
       clientInformation: () => { const v = load(c); return v.own || (v.port === port ? v.client : undefined); }, saveClientInformation: (client) => save(c, { client, port }),
       tokens: () => load(c).tokens, saveTokens: (t) => save(c, { tokens: t, until: t.expires_in ? Date.now() + t.expires_in * 1000 : 0 }),

@@ -5,14 +5,19 @@ export function isPrivate(ip) {
   const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b < 128);
 }
 const testHosts = new Set((process.env.SPRIG_TEST_HOSTS || '').split(',').filter(Boolean));
-async function safe(url) {
+export async function safe(url) {
   const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) return false; if (testHosts.has(u.host)) return true; const h = u.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (net.isIP(h)) return !isPrivate(h); if (!h.includes('.') || /\.(local|internal|localhost|lan|home)$/i.test(h)) return false;
   try { return !(await dns.lookup(h, { all: true })).some((x) => isPrivate(x.address)); } catch { return true; } // cannot resolve here: the page load will fail or go through a proxy
 }
+/** Keep a browsing session away from this computer's own network and from its camera, microphone and location. */
+export function fence(ses, skip = []) {
+  ses.setPermissionRequestHandler((_, __, cb) => cb(false)); ses.setPermissionCheckHandler(() => false); const ok = new Map();
+  ses.webRequest.onBeforeRequest(async (d, cb) => { if (/^(data|blob|about):/.test(d.url)) return cb({}); if (skip.includes(d.resourceType)) return cb({ cancel: true }); try { const h = new URL(d.url).origin.replace(/^ws/, 'http'); if (!ok.has(h)) { if (ok.size > 2000) ok.clear(); ok.set(h, safe(h)); } cb({ cancel: !(await ok.get(h)) }); } catch { cb({ cancel: true }); } });
+}
 const SEARCH = (process.env.SPRIG_SEARCH_URL ? [process.env.SPRIG_SEARCH_URL] : ['https://html.duckduckgo.com/html/?q=', 'https://www.bing.com/search?q=']);
 export function createWeb(extract) {
-  let ses; const get = () => { if (ses) return ses; ses = session.fromPartition('web-reader'); ses.setPermissionRequestHandler((_, __, cb) => cb(false)); ses.on('will-download', (e) => e.preventDefault()); const ok = new Map(); ses.webRequest.onBeforeRequest(async (d, cb) => { if (/^(data|blob|about):/.test(d.url)) return cb({}); if (['image', 'media', 'font'].includes(d.resourceType)) return cb({ cancel: true }); try { const h = new URL(d.url).origin; if (!ok.has(h)) ok.set(h, safe(d.url)); cb({ cancel: !(await ok.get(h)) }); } catch { cb({ cancel: true }); } }); return ses; };
+  let ses; const get = () => { if (ses) return ses; ses = session.fromPartition('web-reader'); ses.on('will-download', (e) => e.preventDefault()); fence(ses, ['image', 'media', 'font']); return ses; };
   async function visit(url, js, signal, ms = 20000) {
     const w = new BrowserWindow({ show: false, width: 1200, height: 1600, webPreferences: { session: get(), sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true, webSecurity: true } }); w.webContents.setAudioMuted(true); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.setUserAgent(w.webContents.getUserAgent().replace(/ (sprig|Electron)\/\S+/gi, ''));
     const abort = () => w.destroy(); signal?.addEventListener('abort', abort, { once: true });

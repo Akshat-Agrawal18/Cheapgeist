@@ -3,7 +3,7 @@ const o = { bundle: true, minify: !process.env.DEV, legalComments: 'none', logLe
 fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist/ui/fonts', { recursive: true });
 const browser = { ...o, platform: 'browser', target: 'chrome140', define: { 'process.env.NODE_ENV': '"production"' } };
 await Promise.all([
-  build({ ...o, entryPoints: ['src/main/main.js'], outfile: 'dist/main.cjs', platform: 'node', target: 'node22', format: 'cjs', external: ['electron'], define: { 'import.meta.dirname': '__dirname' }, logOverride: { 'empty-import-meta': 'silent' } }),
+  build({ ...o, entryPoints: ['src/main/main.js'], outfile: 'dist/main.cjs', platform: 'node', target: 'node22', format: 'cjs', external: ['electron'], loader: { '.ps1': 'text' }, define: { 'import.meta.dirname': '__dirname' }, logOverride: { 'empty-import-meta': 'silent' } }),
   build({ ...browser, entryPoints: { app: 'src/ui/main.jsx' }, outdir: 'dist/ui', format: 'iife', jsx: 'automatic', loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'fonts/[name]-[hash]' }),
   build({ ...browser, entryPoints: { util: 'src/ui/util.js' }, outdir: 'dist/ui', format: 'esm' }),
   build({ ...browser, entryPoints: { 'pdf.worker': 'node_modules/pdfjs-dist/build/pdf.worker.mjs' }, outdir: 'dist/ui', format: 'esm' }),

@@ -7,6 +7,9 @@ export const STYLES = {
   explain: 'Teach as you answer. Build up from basics in clear steps, with small examples.',
   formal: 'Write in a polished, professional register.', simple: 'Use very simple words and short sentences, as if to a curious child. Avoid jargon, or explain it at once.',
 };
+const HANDS = /^(browser|screen)_/;
+/** Pictures of pages and screens go stale at once and are costly to send again, so only the newest three stay. */
+export function forgetPictures(steps, keep = 3) { for (const s of [...steps].reverse()) for (const c of [...s.calls].reverse()) if (c.images?.length && HANDS.test(c.name) && keep-- <= 0) { delete c.images; c.result += '\n(older picture removed)'; } }
 const tokens = (s) => Math.ceil((s?.length || 0) / 3.6);
 
 export function friendlyError(e, p) {
@@ -114,7 +117,7 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
       const sys = systemPrompt(chat, project, Math.min(limit * 0.35, 150000)); await compact(chat, c, model, limit * 0.7, sys, ac.signal);
       const base = history(chat, c, model, msg.parent); const steps = []; let s0 = 0;
       if (msg.parts.length) { s0 = Math.max(...msg.parts.map((p) => p.s)) + 1; const old = history(chat, c, model).at(-1); if (old.role === 'assistant') steps.push(...old.steps); }
-      const max = s0 + (chat.folder ? 120 : chat.research ? 60 : 30); let step = s0, extra = [];
+      let max = s0 + (chat.folder ? 120 : chat.research ? 60 : 30); let step = s0, extra = [];
       for (; step < max; step++) {
         let done; const list = tools(ctx); const defs = list.map(({ name, description, schema }) => ({ name, description, schema })); const openCalls = {};
         const messages = [...base, ...(steps.length ? [{ role: 'assistant', steps }] : []), ...extra];
@@ -135,14 +138,14 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
           try {
             if (!tool) throw new Error(`There is no tool called ${k.name}.`); if (k.bad) throw new Error('The tool input was not valid JSON. Send it again.');
             const miss = (tool.schema.required || []).filter((r) => k.input[r] === undefined); if (miss.length) throw new Error(`Missing: ${miss.join(', ')}`);
-            const q = tool.ask?.(k.input, ctx);
+            const q = await tool.ask?.(k.input, ctx);
             if (q && !(q.key && chat.allow?.includes(q.key))) { const a = await askPerson(chat, p, { ...q, ...(q.args ? { args: k.input } : {}) }, ac.signal); if (a === 'stop') { finish('denied', 'Stopped.'); return { ...k, result: 'Stopped by the person.', isError: true }; } if (a === 'no') { finish('denied', 'The person said no.'); return { ...k, result: 'The person said no to this. Do not try it again another way; ask what they would like instead.', isError: true }; } if (a === 'always' && q.key) { chat.allow = [...(chat.allow || []), q.key]; if (q.key === 'edits') chat.permission = 'edits'; if (q.forever) { const [, cid, ...tn] = q.key.split(':'); store.setConnectors(store.connectors().map((x) => x.id === cid ? { ...x, rules: { ...x.rules, [tn.join(':')]: 'always' } } : x)); } } }
             p.status = 'running'; emit(chat.id, { type: 'part', part: p });
             const r = await tool.run(k.input, { ...ctx, progress: (t) => { p.live = t; if (Date.now() - (p.sentLive || 0) > 200) { p.sentLive = Date.now(); emit(chat.id, { type: 'part', part: p }); } } });
             const text_ = typeof r === 'string' ? r : r.text; images = r.images; finish('done', text_, r.meta); return { ...k, result: text_, images };
           } catch (e) { finish('error', e.message); return { ...k, result: e.message, isError: true }; }
         }));
-        steps.push({ text, calls, raw: done.raw }); store.saveChat(chat); if (ac.signal.aborted) break;
+        steps.push({ text, calls, raw: done.raw }); if (done.calls.some((k) => HANDS.test(k.name))) { max = Math.max(max, s0 + 100); forgetPictures(steps); } store.saveChat(chat); if (ac.signal.aborted) break;
       }
       if (step >= max) msg.stop = 'steps';
       if (ac.signal.aborted) msg.stop = 'stopped';
