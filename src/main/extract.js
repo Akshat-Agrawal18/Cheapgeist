@@ -29,7 +29,7 @@ export function createExtractor(pdfToText) {
     if (e === 'docx') return { mime, text: (await mammoth.convertToMarkdown({ buffer: buf })).value.replace(/!\[[^\]]*\]\(data:[^)]*\)/g, '').replace(/\\([!-/:-@[-`{-~])/g, '$1') };
     if (e === 'xlsx' || e === 'xlsm') return { mime: MIME.xlsx, text: await xlsxToText(buf) };
     if (e === 'pptx') return { mime, text: await pptxToText(buf) };
-    if (buf.subarray(0, 8000).includes(0)) throw new Error(`Sprig can't read “.${e || 'this'}” files yet. Try a PDF, Word, Excel, PowerPoint, picture or text file.`);
+    if (buf.subarray(0, 8000).includes(0)) throw new Error(`Cheapgeist can't read “.${e || 'this'}” files yet. Try a PDF, Word, Excel, PowerPoint, picture or text file.`);
     return { mime: mime || 'text/plain', text: new TextDecoder().decode(buf) };
   };
 }

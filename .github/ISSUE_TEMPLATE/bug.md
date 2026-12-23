@@ -7,6 +7,6 @@ labels: bug
 
 **What happened, and what did you expect?**
 
-**Sprig version, Windows version, and which provider you use**
+**Cheapgeist version, Windows version, and which provider you use**
 
 Please do not paste your API key.

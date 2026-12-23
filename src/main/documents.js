@@ -55,6 +55,6 @@ export async function makeFile({ filename, content = '', sheets, slides }, toPdf
   if (e === 'xlsx') { if (!Array.isArray(sheets) || !sheets.length) throw new Error('For .xlsx pass `sheets`: [{name, rows:[[...]]}]'); return toXlsx(sheets); }
   if (e === 'pptx') { if (!Array.isArray(slides) || !slides.length) throw new Error('For .pptx pass `slides`: [{title, bullets}]'); return toPptx(slides, filename.replace(/\.pptx$/i, '')); }
   if (e === 'pdf') return toPdf(printHtml(content, filename));
-  if (/^(exe|bat|cmd|com|scr|msi|ps1|vbs|jar|lnk|dll|reg|hta)$/.test(e)) throw new Error('Sprig does not create program files.');
+  if (/^(exe|bat|cmd|com|scr|msi|ps1|vbs|jar|lnk|dll|reg|hta)$/.test(e)) throw new Error('Cheapgeist does not create program files.');
   return Buffer.from(String(content), 'utf8');
 }

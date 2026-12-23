@@ -1,5 +1,5 @@
 // Looks things up in the public MCP registry, the open list of connectors anyone can publish to.
-const BASE = process.env.SPRIG_REGISTRY || 'https://registry.modelcontextprotocol.io';
+const BASE = process.env.GEIST_REGISTRY || 'https://registry.modelcontextprotocol.io';
 const field = (x, where) => ({ id: x.name, title: x.title || x.name, about: x.description || '', required: !!x.isRequired, secret: !!x.isSecret, value: x.value && !/\{[^}]+\}/.test(x.value) ? x.value : x.default || '', template: /\{[^}]+\}/.test(x.value || '') ? x.value : undefined, where });
 export function fromRegistry({ server: s }) {
   const base = { id: s.name, name: s.title || s.name.split('/').pop().replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase()), about: s.description || '', by: s.name.split('/')[0].split('.').reverse().join('.'), page: s.websiteUrl || s.repository?.url, community: true };

@@ -1,6 +1,6 @@
-# Sprig: design
+# Cheapgeist: design
 
-Sprig is an original, local-first desktop app for talking to any AI model. It aims to match
+Cheapgeist is an original, local-first desktop app for talking to any AI model. It aims to match
 the capability and ease of today's best AI desktop apps with its own name, look, wording and code.
 
 ## Principles
@@ -29,14 +29,14 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 - Folder tools cannot leave the chosen folder (symlinks resolved). Changes and commands ask first.
 - Page reader refuses private network addresses. Pages not mentioned in the chat ask first.
 - Keys are encrypted by the operating system (DPAPI on Windows) and never sent to the interface.
-- Sprig's browser is a separate window with its own cookies. It asks for each new site, and again before buttons that buy, send or delete. It never fills passwords, codes or card numbers, and page text is marked as untrusted.
-- Mouse and keyboard control is off until turned on, asks in every chat, shows a banner, and stops on Esc. It refuses terminals, password managers and Sprig's own windows.
+- Cheapgeist's browser is a separate window with its own cookies. It asks for each new site, and again before buttons that buy, send or delete. It never fills passwords, codes or card numbers, and page text is marked as untrusted.
+- Mouse and keyboard control is off until turned on, asks in every chat, shows a banner, and stops on Esc. It refuses terminals, password managers and Cheapgeist's own windows.
 - Plugins add skills and connectors only. Automatic scripts and helper agents inside a plugin are left out and named. A connector that runs a program still needs a yes.
 
 ## Hands and plugins
 - `src/main/browser.js` the browser window and its tools
 - `src/main/screen.js`, `src/main/hands.ps1` mouse, keyboard and screen (PowerShell on Windows, xdotool on Linux)
-- `src/main/plugins.js`, `src/shared/plugins.json` plugin stores on GitHub and the shelf that comes with Sprig
+- `src/main/plugins.js`, `src/shared/plugins.json` plugin stores on GitHub and the shelf that comes with Cheapgeist
 
 ## Not included
 Cloud sync, phone remote control, sharing links, SSH and pull request tools, automatic updates (needs a place to host them).

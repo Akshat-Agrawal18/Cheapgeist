@@ -1,4 +1,4 @@
-// Repeating tasks. They run while Sprig is open (it can stay in the tray), and catch up once if it was closed.
+// Repeating tasks. They run while Cheapgeist is open (it can stay in the tray), and catch up once if it was closed.
 export function nextRun(s, from = Date.now()) {
   const d = new Date(from); const [h, m] = (s.time || '09:00').split(':').map(Number);
   if (s.every === 'hour') { d.setMinutes(m, 0, 0); if (d <= from) d.setHours(d.getHours() + 1); return +d; }

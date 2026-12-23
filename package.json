@@ -1,8 +1,8 @@
 {
-  "name": "sprig",
-  "productName": "Sprig",
-  "version": "1.1.0",
-  "description": "Your key. Your computer. Your AI. A free, private desktop AI app that works with any API key.",
+  "name": "cheapgeist",
+  "productName": "Cheapgeist",
+  "version": "1.2.0",
+  "description": "The AI app that haunts your computer instead of your credit card. Private, free, works with any API key.",
   "main": "dist/main.cjs",
   "private": true,
   "author": "Akshat",
@@ -44,7 +44,7 @@
   "type": "module",
   "build": {
     "appId": "app.sprig.desktop",
-    "productName": "Sprig",
+    "productName": "Cheapgeist",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -63,14 +63,14 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "Sprig-${version}-windows.${ext}"
+      "artifactName": "Cheapgeist-${version}-windows.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Sprig-Setup-${version}.exe",
-      "shortcutName": "Sprig"
+      "artifactName": "Cheapgeist-Setup-${version}.exe",
+      "shortcutName": "Cheapgeist"
     },
     "linux": {
       "target": [

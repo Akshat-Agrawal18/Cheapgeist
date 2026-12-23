@@ -1,4 +1,4 @@
-# Helping with Sprig
+# Helping with Cheapgeist
 
 Thank you for looking. Small, focused changes are the easiest to say yes to.
 

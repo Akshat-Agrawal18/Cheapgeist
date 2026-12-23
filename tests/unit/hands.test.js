@@ -14,7 +14,7 @@ test('a point on the picture becomes the same spot on the screen', () => {
   const pic = { width: 1000, height: 500 }; assert.deepEqual(toScreen(500, 250, pic, { x: 0, y: 0, width: 2000, height: 1000 }), [1000, 500]); assert.deepEqual(toScreen(0, 0, pic, { x: -1920, y: 40, width: 1920, height: 960 }), [-1920, 40]);
   assert.ok(toScreen(1000, 500, pic, { x: 0, y: 0, width: 2000, height: 1000 })[0] < 2000); for (const [x, y] of [[-1, 0], [1001, 0], [NaN, 1], [undefined, 1]]) assert.throws(() => toScreen(x, y, pic, { x: 0, y: 0, width: 1, height: 1 }), /outside/);
 });
-test('buttons that need a yes, and boxes Sprig never fills', () => {
+test('buttons that need a yes, and boxes Cheapgeist never fills', () => {
   for (const name of ['Place order', 'Buy now', 'Send', 'Delete account', 'Checkout']) assert.equal(serious({ role: 'button', name }), true, name);
   for (const name of ['Next', 'Search', 'Show more']) assert.equal(serious({ role: 'button', name }), false, name); assert.equal(serious({ role: 'link', name: 'Order history' }), false); assert.equal(serious({ role: 'link', name: 'Unsubscribe' }), true);
   assert.equal(secretField({ type: 'password' }), true); assert.equal(secretField({ type: 'text', auto: 'cc-number' }), true); assert.equal(secretField({ type: 'text', name: 'Security code' }), true); assert.equal(secretField({ type: 'text', name: 'City' }), false);

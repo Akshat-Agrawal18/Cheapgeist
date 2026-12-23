@@ -1,6 +1,6 @@
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 
-export const tmpDir = (t, name = 'sprig') => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`)); t?.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+export const tmpDir = (t, name = 'cheapgeist') => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`)); t?.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
 /** Local server. handler(req, res, {body, json, n}); every request is recorded. */
 export async function serve(t, handler) {

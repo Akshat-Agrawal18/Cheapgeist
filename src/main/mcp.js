@@ -19,7 +19,7 @@ export function createConnectors(store, onChange, { openLink, runtime } = {}) {
   const secret = (c) => { try { return JSON.parse(store.getSecret(`connector:${c.id}`) || '{}'); } catch { return {}; } }; const signIn = createSignIn(store, openLink);
   const all = async (f, key) => { const out = []; let cursor, n = 0; do { const r = await f(cursor ? { cursor } : {}); out.push(...(r[key] || [])); cursor = r.nextCursor; } while (cursor && ++n < 50); return out; };
   async function open(c, st, now) {
-    const env = secret(c); const connect = async (t) => { const client = new Client({ name: 'sprig', version: '1.0.0' }); await client.connect(t, { timeout: 60000 }); return client; };
+    const env = secret(c); const connect = async (t) => { const client = new Client({ name: 'cheapgeist', version: '1.0.0' }); await client.connect(t, { timeout: 60000 }); return client; };
     if (!c.url) { const l = c.ext ? launchOf(c.ext, env, store.path('extensions', c.id)) : { command: c.command, args: (c.args || []).map((a) => a.replace(/\$\{([^}]+)\}/g, (m, k) => env[k] ?? m)), env }; const r = await runtime.resolve(l.command, l.args); return connect(new StdioClientTransport({ command: r.command, args: r.args, env: { ...getDefaultEnvironment(), ...l.env, ...r.env }, ...(c.ext ? { cwd: store.path('extensions', c.id) } : {}), stderr: 'ignore' })); }
     const u = new URL(c.url); if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('The address must start with https://');
     const hasKey = Object.keys(env).length > 0; const door = now && !hasKey ? await signIn.door(c, st.cancel.signal) : null;

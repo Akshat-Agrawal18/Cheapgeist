@@ -38,7 +38,7 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
 
   function systemPrompt(chat, project, budget) {
     const s = store.settings(), out = [];
-    out.push(`You are the assistant inside Sprig, a desktop app on the person's own computer. Today is ${new Date().toDateString()}. Be warm, honest and direct. Match the length of your answer to the question. Use Markdown when it helps; write maths as $…$ or $$…$$. If you are unsure, say so. Never invent sources, quotes or links.`);
+    out.push(`You are the assistant inside Cheapgeist, a desktop app on the person's own computer. Today is ${new Date().toDateString()}. Be warm, honest and direct. Match the length of your answer to the question. Use Markdown when it helps; write maths as $…$ or $$…$$. If you are unsure, say so. Never invent sources, quotes or links.`);
     if (s.name) out.push(`The person is called ${s.name}.`);
     if (s.about) out.push(`What the person wants you to know:\n${s.about}`);
     const style = STYLES[chat.style ?? s.style] ?? s.styles.find((x) => x.id === (chat.style ?? s.style))?.prompt; if (style) out.push(`Writing style: ${style}`);
@@ -150,7 +150,7 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
       }
       if (step >= max) msg.stop = 'steps';
       if (ac.signal.aborted) msg.stop = 'stopped';
-    } catch (e) { flush(); for (const p of msg.parts) if (p.t === 'tool' && ['writing', 'running', 'ask'].includes(p.status)) { p.status = 'error'; p.input ??= {}; p.result ??= 'Stopped before it finished.'; delete p.json; delete p.ask; } if (ac.signal.aborted) msg.stop = 'stopped'; else msg.error = e.setup ? { title: 'Pick a model first', text: 'Connect a provider and Sprig is ready to go.', action: 'key' } : friendlyError(e, c?.p); }
+    } catch (e) { flush(); for (const p of msg.parts) if (p.t === 'tool' && ['writing', 'running', 'ask'].includes(p.status)) { p.status = 'error'; p.input ??= {}; p.result ??= 'Stopped before it finished.'; delete p.json; delete p.ask; } if (ac.signal.aborted) msg.stop = 'stopped'; else msg.error = e.setup ? { title: 'Pick a model first', text: 'Connect a provider and Cheapgeist is ready to go.', action: 'key' } : friendlyError(e, c?.p); }
     finally { flush(); msg.ms = Date.now() - msg.ts; running.delete(chat.id); chat.busy = false; if (store.chat(chat.id)) { store.saveChat(chat); emit(chat.id, { type: 'end', message: msg }); notify?.(chat, msg.error ? 'error' : 'done', msg.error?.title || plain(msg).slice(0, 140)); } }
     if (!msg.error && c) title(chat, c, model);
     return msg;

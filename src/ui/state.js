@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-export const api = new Proxy({}, { get: (_, m) => (...a) => window.sprig.call(m, ...a) });
+export const api = new Proxy({}, { get: (_, m) => (...a) => window.cheapgeist.call(m, ...a) });
 let S = { ready: false, route: { name: 'home' }, chat: null, chats: [], projects: [], providers: [], settings: {}, running: [], toast: null, panel: null, notice: '', rail: innerWidth > 820, draft: {} };
 const subs = new Set();
 export const get = () => S;
@@ -27,9 +27,9 @@ export function path(chat) { const out = []; let m = chat.messages[chat.leaf]; w
 export const siblings = (chat, m) => Object.values(chat.messages).filter((x) => x.parent === m.parent && x.role === m.role).sort((a, b) => a.ts - b.ts);
 
 const patchMsg = (id, f) => set((s) => { const m = s.chat?.messages[id]; if (!m) return {}; return { chat: { ...s.chat, messages: { ...s.chat.messages, [id]: f(m) } } }; });
-window.sprig.on((chatId, e) => {
+window.cheapgeist.on((chatId, e) => {
   if (!chatId) {
-    if (e.type === 'open') { refresh(); go('chat', e.chat); } else if (e.type === 'theme') theme(e.dark); else if (e.type === 'chats') refresh(); dispatchEvent(new CustomEvent('sprig', { detail: e })); return;
+    if (e.type === 'open') { refresh(); go('chat', e.chat); } else if (e.type === 'theme') theme(e.dark); else if (e.type === 'chats') refresh(); dispatchEvent(new CustomEvent('cheapgeist', { detail: e })); return;
   }
   if (e.type === 'start') set((s) => ({ running: [...new Set([...s.running, chatId])] }));
   if (e.type === 'end' || e.type === 'failed') { set((s) => ({ running: s.running.filter((x) => x !== chatId) })); refresh(); }

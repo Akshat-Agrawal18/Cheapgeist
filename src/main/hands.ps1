@@ -1,4 +1,4 @@
-# Moves the mouse and presses keys when Sprig asks. One request per line, one answer per line.
+# Moves the mouse and presses keys when Cheapgeist asks. One request per line, one answer per line.
 $ErrorActionPreference = 'Stop'
 try {
 Add-Type -TypeDefinition @'
@@ -8,7 +8,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-public static class SprigHands {
+public static class CheapgeistHands {
   [StructLayout(LayoutKind.Sequential)] struct POINT { public int X; public int Y; }
   [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx; public int dy; public int mouseData; public uint dwFlags; public uint time; public IntPtr extra; }
   [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr extra; }
@@ -67,11 +67,11 @@ public static class SprigHands {
   }
 }
 '@
-} catch { [Console]::Out.WriteLine('err Windows did not let Sprig use the mouse and keyboard. A security rule on this computer may block it.'); [Console]::Out.Flush(); exit 1 }
+} catch { [Console]::Out.WriteLine('err Windows did not let Cheapgeist use the mouse and keyboard. A security rule on this computer may block it.'); [Console]::Out.Flush(); exit 1 }
 $utf8 = [Text.Encoding]::UTF8
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   if ($line -eq 'apps') { try { $r = 'ok ' + [Convert]::ToBase64String($utf8.GetBytes((ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name, AppID)))) } catch { $r = 'err The list of apps could not be read.' } }
   elseif ($line.StartsWith('open ')) { try { Start-Process ('shell:AppsFolder\' + $utf8.GetString([Convert]::FromBase64String($line.Substring(5)))); $r = 'ok' } catch { $r = 'err The app did not open.' } }
-  else { $r = [SprigHands]::Run($line) }
+  else { $r = [CheapgeistHands]::Run($line) }
   [Console]::Out.WriteLine($r); [Console]::Out.Flush()
 }
