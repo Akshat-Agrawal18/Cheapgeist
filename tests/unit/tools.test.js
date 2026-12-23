@@ -93,7 +93,7 @@ test('read_page asks for a different host that is only a prefix of a known addre
 test('run_command runs in the folder without key-like environment variables', async (t) => {
   const { run } = setup(t); process.env.FAKE_API_KEY = 'leak'; t.after(() => delete process.env.FAKE_API_KEY);
   const r = await run('run_command', { command: 'echo "[$FAKE_API_KEY]"; cat sub/a.txt; exit 3', why: 'test' });
-  assert.match(r.text, /\[\]\nalpha/); assert.equal(r.meta.code, 3);
+  assert.match(r.text, /\[\]\r?\nalpha/); assert.equal(r.meta.code, 3);
 });
 test('create_file, artifacts and memory', async (t) => {
   const { run, ctx, store } = setup(t);
