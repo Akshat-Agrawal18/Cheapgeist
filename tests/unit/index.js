@@ -2,6 +2,8 @@
 import './adapters.test.js';
 import './documents.test.js';
 import './engine.test.js';
+import './hands.test.js';
+import './plugins.test.js';
 import './providers.test.js';
 import './schedule.test.js';
 import './store.test.js';
