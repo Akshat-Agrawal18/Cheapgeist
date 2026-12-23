@@ -1,51 +1,97 @@
-<p align="center"><img src="build/icon.png" width="96" alt="Sprig logo"></p>
-<h1 align="center">Sprig</h1>
-<p align="center"><b>Your key. Your computer. Your AI.</b></p>
-<p align="center">The free, private desktop AI app for people who would rather not live inside a big company's app.<br>Bring any API key and pay only for what you use, or run a model on your own computer and pay nothing.</p>
+<p align="center"><img src="build/icon.png" width="120" alt="Cheapgeist logo: a winking ghost with a leaf for a hat"></p>
+<h1 align="center">Cheapgeist</h1>
+<p align="center"><b>The AI app that haunts your computer instead of your credit card.</b></p>
+<p align="center"><a href="../../releases/latest">Download for Windows</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
 
-![Sprig's home screen](docs/images/home.png)
+![Cheapgeist's home screen, being suspiciously calm](docs/images/home.png)
 
-## Why Sprig
-Most AI apps are owned by the company that makes the model. You make an account, pay by the month, and your chats live on their servers. Sprig is for you if you want it the other way round.
+You know how this goes. You wanted to ask a robot one question about your lease, and now you have an account, a monthly plan and your most embarrassing 2 a.m. thoughts sitting on somebody else's server.
 
-- **Free app, pay as you go.** No subscription and no Sprig account. You pay your provider for what you use, and Sprig shows an estimate of the cost.
-- **Works with the key you have.** Google Gemini, Claude, OpenAI, OpenRouter, Groq, Mistral, DeepSeek, Grok, or any service that speaks the OpenAI format. Change models whenever you like.
-- **Can cost nothing at all.** Run open models on your own computer through [Ollama](https://ollama.com).
-- **Private by design.** Chats, files, projects and memory are stored on your computer. There is no Sprig server and no tracking.
-- **Yours to change.** The whole app and its full history are here.
+Cheapgeist is a desktop AI app for people who'd rather not. It's free. There's no sign-up, because there's nothing to sign up to. You bring an API key from whichever company you currently dislike the least, and you pay them for what you use. Didn't use it this month? Then you owe nobody anything. Scandalous, I know.
 
-## What it can do
-- Chat with files, pictures and PDFs, and branch or edit any message
-- Make Word, Excel, PowerPoint and PDF files, plus live pages and diagrams
-- Work inside a folder you choose, asking before it changes anything
-- Projects, memory, writing styles, skills and scheduled routines
-- 54 connectors in the list, plus any other [MCP](https://modelcontextprotocol.io) server
-- Plugins, built in or from public GitHub stores
-- Its own browser window, and optional mouse and keyboard control
+And if even that feels like commitment, run a model on your own machine with [Ollama](https://ollama.com) and pay zero.
 
-| Pick a brain | Connect your apps |
+## Is this for you?
+
+Yes, if you've ever cancelled a subscription and felt taller. Yes, if you have an API key lying around and nothing nice to plug it into. Also yes if you just want your chats stored on your own computer, where the only person snooping is your little brother.
+
+If you're happy in the big companies' apps, stay there. They're good, and I won't make it weird.
+
+## Start here (five minutes, no degree required)
+
+1. [Download the installer](../../releases/latest). It's the file called `Cheapgeist-Setup-1.2.0.exe`, and it needs 64-bit Windows.
+2. Open it. Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
+3. Type your name.
+4. Pick a brain. That's what the app calls a model provider, because "model provider" puts people to sleep.
+5. Paste your key. Say hi.
+
+No key yet? Read on, my penniless friend.
+
+## Get a free NVIDIA key (no card, no tears)
+
+NVIDIA, the graphics card people, let you try a pile of open models for free. A key is just a long password that lets Cheapgeist talk to them for you.
+
+1. Go to [build.nvidia.com/settings/api-keys](https://build.nvidia.com/settings/api-keys).
+2. Type your email and press **Next**. Sign in, or make a free account if you're new.
+3. Press the button that generates an API key. If it wants a name, call it anything. "Gerald" works.
+4. Copy the key now, because you may not get to see it again. It's a long line of gibberish, usually starting with `nvapi-`.
+5. In Cheapgeist, choose **NVIDIA**, paste the key and you're done.
+
+Already past the setup screen? Open **Settings**, then **Brains**, and add NVIDIA there.
+
+You don't need to type a web address, since Cheapgeist already knows it. But if you want to use your key in some other app, or you enjoy doing things by hand, NVIDIA speaks the same language as OpenAI. Pick **Something else** and fill in these two boxes:
+
+| Box | What goes in it |
 |---|---|
-| ![Choosing a provider](docs/images/pick.png) | ![The connector list](docs/images/connectors.png) |
-| **See what it makes** | **Dark, if you like** |
-| ![A creation beside the chat](docs/images/creation.png) | ![Dark mode](docs/images/home-dark.png) |
+| Web address (base URL) | `https://integrate.api.nvidia.com/v1` |
+| Key | the gibberish you just copied |
 
-## Get started
-1. Download `Sprig-Setup-<version>.exe` from the Releases page. It is for 64-bit Windows.
-2. Open it. The installer is not signed yet, so Windows may warn you. Choose **More info**, then **Run anyway**.
-3. Type your name, pick a provider, and paste a key. Sprig shows you where to get one.
+The small print, minus the small part: NVIDIA says this free access is for [trying things out and building prototypes](https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317), and there's a speed limit that changes from model to model. If it tells you to slow down, wait a minute. And treat your key like a toothbrush. Don't share it.
 
-## What leaves your computer
-- What you send, along with the files, memory and context the answer needs, goes to the model provider you picked. With Ollama it stays on your computer.
-- Web searches, pages Sprig opens, connectors and plugin stores contact those services when you use them.
-- Provider keys are kept on your computer, encrypted with the system's own key storage where it is available.
+## Other brains it gets along with
 
-## Good to know
-Sprig is young. These parts still need real-world use:
-- Tests run mostly against pretend model servers. One small real model, through Ollama, has been tested end to end.
-- Connector sign-ins have not been confirmed with every service. Google, Slack, Microsoft 365 and some others need an app ID you register yourself. Figma, Gamma, Square and Vercel only accept apps they have approved.
-- There is no cloud sync, phone app or automatic update.
+Google Gemini and Groq both let you start for free. OpenRouter has some free models too. Claude, OpenAI, Mistral, DeepSeek and Grok want a bit of credit first, then charge for what you use. Anything else that speaks the OpenAI format goes under **Something else**.
 
-## Work on it
+You can switch in the middle of a conversation. Nobody's feelings get hurt.
+
+![Choosing a brain](docs/images/pick.png)
+
+## What it does all day
+
+It chats, obviously. It also reads your PDFs and pictures, and makes real Word, Excel and PowerPoint files you can open afterwards. Point it at a folder and it'll work in there, asking before it touches anything (it's a polite ghost).
+
+- Projects, memory, writing styles and skills, so you can stop explaining yourself every single time
+- Routines, for the things you keep promising to do every Monday
+- 54 connectors in the list, and you can add any other [MCP](https://modelcontextprotocol.io) server
+- Plugins, built in or from public GitHub stores
+- Its own browser window, plus mouse and keyboard control if you dare. That last one stays off until you turn it on, and Esc stops it.
+
+![A tiny game it made, sitting next to the chat](docs/images/creation.png)
+
+It has a dark mode. Of course it has a dark mode, it's a ghost.
+
+![Dark mode](docs/images/home-dark.png)
+
+## So where does my stuff go?
+
+Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server and I don't track you, mostly because I'd have no idea what to do with the information.
+
+What does leave: your message goes to the provider you picked, along with whatever files or memory the answer needs. Their privacy rules apply from there, so read them if it matters. Web searches and connectors talk to those services when you use them. With Ollama, the chatting itself never leaves the building.
+
+Your keys sit on your computer, locked with Windows' own encryption.
+
+## The confessional
+
+This app is young, and I'd rather you heard it from me.
+
+- Most of the tests use pretend servers. One small real model, through Ollama, has been through the whole app from start to finish. Paid keys and the NVIDIA one still need real people to try them.
+- Not every connector sign-in has been proven. Google, Slack, Microsoft 365 and a few others make you register your own app ID first, which is exactly as fun as it sounds. Figma, Gamma, Square and Vercel only let in apps they've approved, and I'm not on the list.
+- No cloud sync or phone app, and it won't update itself. Check back here now and then.
+
+Found something broken? [Open an issue](../../issues) and be as dramatic as you like. Just leave your API key out of it.
+
+## For the people who read code for fun
+
 You need Node.js 22 or newer.
 
     npm install
@@ -56,14 +102,15 @@ You need Node.js 22 or newer.
     npm run test:real     # a real model through Ollama, if it is running
     npm run dist:win      # makes the Windows installer in release/
 
-| Where | What |
+| Where | What lives there |
 |---|---|
-| `src/main` | storage, model adapters, the answer loop, tools, connectors, windows |
-| `src/ui` | everything you see |
+| `src/main` | storage, model adapters, the answer loop, tools, connectors |
+| `src/ui` | everything you can see |
 | `src/shared` | the lists of providers, connectors and plugins |
-| `docs/DESIGN.md` | how it is put together, and the safety rules |
+| `docs/DESIGN.md` | how it fits together, and the safety rules |
 
-Pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+The full commit history is here, including the parts where it was called Sprig. Every commit says what it did, so go digging. Pull requests are very welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) tells you where to start.
 
----
-Sprig is an independent project. It is not made by, or connected to, any of the AI companies it works with. Product names belong to their owners.
+If Cheapgeist saved you a subscription, a star would be lovely. It costs nothing, which is rather the theme.
+
+<sub>Cheapgeist is an independent project. None of the AI companies above made it, sponsor it or have probably heard of it. Their names belong to them.</sub>
