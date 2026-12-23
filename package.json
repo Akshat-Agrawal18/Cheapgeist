@@ -55,12 +55,11 @@
     "electronLanguages": [
       "en-US"
     ],
-    "compression": "maximum",
+    "compression": "normal",
     "win": {
       "icon": "build/icon.png",
       "target": [
-        "nsis",
-        "zip"
+        "nsis"
       ],
       "artifactName": "Sprig-${version}-windows.${ext}"
     },
@@ -83,6 +82,7 @@
       "enableNodeOptionsEnvironmentVariable": false,
       "onlyLoadAppFromAsar": true,
       "enableCookieEncryption": true
-    }
+    },
+    "npmRebuild": false
   }
 }
