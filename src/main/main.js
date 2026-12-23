@@ -97,7 +97,7 @@ const api = {
     let models; try { models = await listModels(p, { key: k, base: b }); } catch (e) { const f = friendlyError(e, p); throw new Error(`${f.title}. ${f.text}`); }
     models = models.filter((m) => isChatModel(m.id)); if (!models.length && !p.local) throw new Error('This key works, but it has no chat models.');
     if (k) store.setSecret(`provider:${id}`, k); store.setProvider(id, { base: b === p.base ? undefined : b, models, at: Date.now() });
-    const s = store.settings(); const def = pickDefault(p, models); if (def && (!s.provider || !store.providers()[s.provider])) store.setSettings({ provider: id, model: def }); return { providers: providerView(), settings: store.settings(), model: def };
+    const s = store.settings(); const def = pickDefault(p, models); if (def && (!s.provider || !store.providers()[s.provider])) store.setSettings({ provider: id, model: def, ...(p.local ? { effort: 'low' } : {}) }); return { providers: providerView(), settings: store.settings(), model: def };
   },
   useProvider(id) { const c = store.providers()[id]; const m = pickDefault(providerById(id), c.models); return store.setSettings({ provider: id, model: m }); },
   disconnect(id) { store.setSecret(`provider:${id}`, ''); store.setProvider(id, null); if (store.settings().provider === id) { const n = Object.keys(store.providers())[0]; store.setSettings(n ? { provider: n, model: pickDefault(providerById(n), store.providers()[n].models) } : { provider: null, model: null }); } return { providers: providerView(), settings: store.settings() }; },

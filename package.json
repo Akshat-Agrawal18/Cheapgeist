@@ -13,6 +13,7 @@
     "test": "npm run build && node --test tests/unit/",
     "test:e2e": "npm run build && node tests/e2e/run.mjs",
     "test:hands": "npm run build && node tests/e2e/hands.mjs",
+    "test:real": "npm run build && node tests/e2e/real.mjs",
     "dist:win": "npm run build && electron-builder --win --x64"
   },
   "devDependencies": {

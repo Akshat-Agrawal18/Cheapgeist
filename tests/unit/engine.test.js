@@ -68,3 +68,9 @@ test('a rejected key ends the turn with a friendly error', async (t) => {
   const { engine, chat } = await rig(t, (_q, res) => sendJson(res, 401, { error: { message: 'bad key' } }));
   const msg = await engine.run(chat); assert.equal(msg.error.action, 'key'); assert.deepEqual(engine.running(), []);
 });
+test('the same file is not made twice in one answer', async (t) => {
+  let n = 0; const file = { filename: 'list.txt', content: 'milk' };
+  const { s, engine, chat } = await rig(t, (_q, res, r) => reply(res, !r.json.tools ? say('A title') : n++ < 2 ? call('create_file', file) : say('Done.')));
+  const msg = await engine.run(chat); await settled(); const made = msg.parts.filter((p) => p.t === 'tool');
+  assert.equal(made.length, 2); assert.ok(made[0].meta.made); assert.equal(made[1].meta, undefined); assert.match(s.requests.filter((r) => r.json.tools).at(-1).json.messages.at(-1).content, /already made/);
+});
