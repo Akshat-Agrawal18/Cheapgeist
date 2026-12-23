@@ -1,0 +1,36 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Drive the app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e
+      - name: Drive the app (Windows)
+        if: runner.os == 'Windows'
+        run: npm run test:e2e
+      - name: Mouse and keyboard helper answers (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $out = 'ping', 'front', 'at 10 10', 'bogus' | powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File src/main/hands.ps1
+          $out
+          if ($out[0] -ne 'ok pong') { exit 1 }
