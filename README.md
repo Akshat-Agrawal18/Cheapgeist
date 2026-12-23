@@ -19,7 +19,7 @@ If you're happy in the big companies' apps, stay there. They're good, and I won'
 
 ## Start here (five minutes, no degree required)
 
-1. [Download the installer](../../releases/latest). It's the file called `Cheapgeist-Setup-1.2.0.exe`, and it needs 64-bit Windows.
+1. [Download the installer](../../releases/latest). It's the file called `Cheapgeist-Setup`, followed by a version number, and it needs 64-bit Windows.
 2. Open it. Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
 3. Type your name.
 4. Pick a brain. That's what the app calls a model provider, because "model provider" puts people to sleep.

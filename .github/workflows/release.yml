@@ -1,0 +1,25 @@
+name: Release
+# Runs only when a person presses "Run workflow" on the Actions tab.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:win -- --publish never
+      - name: Publish the installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          gh release create "v$v" "release/Cheapgeist-Setup-$v.exe" --target "$GITHUB_SHA" --title "Cheapgeist $v" --notes-file docs/RELEASE.md
