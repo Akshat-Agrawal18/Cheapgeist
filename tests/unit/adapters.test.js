@@ -269,6 +269,12 @@ test('listModels openrouter checks the key and converts prices', async (t) => {
   assert.equal(s.requests[0].url, '/key'); assert.equal(m.name, 'Y'); assert.equal(m.vision, true); assert.equal(m.tools, true);
   assert.ok(Math.abs(m.price.in - 2) < 1e-9 && Math.abs(m.price.out - 10) < 1e-9);
 });
+test('listModels nvidia tries the key even though the list is public', async (t) => {
+  const { providerById } = await import('../../src/shared/providers.js'); const list = { data: ['nvidia/nemotron-3-content-safety', 'meta/llama-3.1-8b-instruct', 'meta/llama-3.3-70b-instruct'].map((id) => ({ id })) };
+  const s = await serve(t, (q, res) => q.url === '/models' ? sendJson(res, 200, list) : sendJson(res, q.headers.authorization === 'Bearer good' ? 200 : 403, {})); const p = { ...providerById('nvidia'), base: s.url };
+  assert.equal((await listModels(p, { key: 'good' })).length, 3); assert.equal(s.requests.at(-1).json.model, 'meta/llama-3.3-70b-instruct');
+  await assert.rejects(listModels(p, { key: 'bad' }), (e) => e.status === 403);
+});
 test('listModels gemini follows pages and keeps only generateContent models', async (t) => {
   const g = (name, m = 'generateContent') => ({ name: `models/${name}`, displayName: name, inputTokenLimit: 10, supportedGenerationMethods: [m] });
   const s = await serve(t, (q, res) => sendJson(res, 200, q.url.includes('pageToken=p2') ? { models: [g('two')] } : { models: [g('one'), g('emb', 'embedContent')], nextPageToken: 'p2' }));

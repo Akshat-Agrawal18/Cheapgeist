@@ -2,7 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { detectProvider, cleanKey, pickDefault, isChatModel, providerById, PROVIDERS } from '../../src/shared/providers.js';
 
 test('detectProvider by key shape, null when unsure', () => {
-  const k = { google: ['AIzaSyA-1234', 'AQ.Ab8RN6'], anthropic: ['sk-ant-api03-x'], openai: ['sk-proj-x', 'sk-svcacct-x', 'sk-None-x'], openrouter: ['sk-or-v1-x'], groq: ['gsk_x'], xai: ['xai-x'] };
+  const k = { google: ['AIzaSyA-1234', 'AQ.Ab8RN6'], anthropic: ['sk-ant-api03-x'], openai: ['sk-proj-x', 'sk-svcacct-x', 'sk-None-x'], openrouter: ['sk-or-v1-x'], groq: ['gsk_x'], xai: ['xai-x'], nvidia: ['nvapi-x'] };
   for (const [id, keys] of Object.entries(k)) for (const x of keys) assert.equal(detectProvider(x), id, x);
   for (const x of ['sk-abc123', 'abcdef', '', null, undefined]) assert.equal(detectProvider(x), null, String(x));
   assert.equal(detectProvider('  Bearer sk-ant-x\n'), 'anthropic');

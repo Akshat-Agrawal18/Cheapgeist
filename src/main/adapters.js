@@ -3,7 +3,7 @@
 //                {role:'assistant', steps:[{text, reasoning, calls:[{id,name,input,result,isError}], raw}]}
 // `raw` is the provider's own copy of a step. It is only kept while a turn is running, because signed
 // reasoning must be returned within a tool loop but is safe to leave out of finished turns.
-import { createHash } from 'node:crypto';
+import { isChatModel, pickDefault } from '../shared/providers.js'; import { createHash } from 'node:crypto';
 
 export class ApiError extends Error {
   constructor(status, body, retryAfter) {
@@ -157,7 +157,7 @@ async function* chat(o) {
   if (o.tools?.length) body.tools = o.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } }));
   const eff = o.effort === 'max' ? 'high' : o.effort;
   if (eff) { if (o.provider === 'openrouter') body.reasoning = { effort: eff }; else if (o.provider !== 'mistral' && o.provider !== 'deepseek') body.reasoning_effort = eff; }
-  const res = await postLenient(`${o.base}/chat/completions`, { ...(o.key ? { authorization: `Bearer ${o.key}` } : {}), ...(o.provider === 'openrouter' ? { 'x-title': 'Sprig' } : {}) }, body, o.signal, [
+  const res = await postLenient(`${o.base}/chat/completions`, { ...(o.key ? { authorization: `Bearer ${o.key}` } : {}), ...(o.provider === 'openrouter' ? { 'x-title': 'Cheapgeist' } : {}) }, body, o.signal, [
     [/reasoning|effort/i, (b) => dropKey('reasoning_effort')(b) || dropKey('reasoning')(b)], [/stream_options|include_usage/i, dropKey('stream_options')],
     [/tool|function/i, dropKey('tools')],
   ]);
@@ -267,5 +267,8 @@ export async function listModels(p, { key, base = p.base }, signal = AbortSignal
   if (p.kind === 'ollama') return ((await get(`${base}/api/tags`)).models || []).map((m) => ({ id: m.name, name: m.name.replace(/:latest$/, ''), context: 16384, price: { in: 0, out: 0 } }));
   if (p.id === 'openrouter') await get(`${base}/key`, { authorization: `Bearer ${key}` }); // the model list is public, so check the key itself
   const j = await get(`${base}/models`, key ? { authorization: `Bearer ${key}` } : {});
+  if (p.id === 'nvidia') { // the list may be public too, so ask one tiny question; only a refused key counts as a no
+    const model = pickDefault(p, (j.data || j).filter((m) => isChatModel(m.id))); const r = await fetch(`${base}/chat/completions`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1, messages: [{ role: 'user', content: 'Hi' }] }), signal }).catch(() => null); if (r && [401, 403].includes(r.status)) throw new ApiError(r.status, await r.text());
+  }
   return (j.data || j).filter((m) => m.active !== false).map((m) => ({ id: m.id, name: p.id === 'openrouter' ? m.name : m.id, created: m.created, context: m.context_length ?? m.context_window ?? m.max_context_length, ...(m.pricing ? { price: { in: +m.pricing.prompt * 1e6, out: +m.pricing.completion * 1e6 }, vision: m.architecture?.input_modalities?.includes('image'), tools: m.supported_parameters?.includes('tools') } : {}) }));
 }

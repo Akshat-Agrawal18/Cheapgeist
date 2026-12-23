@@ -22,6 +22,14 @@ export const PROVIDERS = [
     note: 'This is separate from a ChatGPT plan. You add a little credit first.',
   },
   {
+    id: 'nvidia', name: 'NVIDIA', kind: 'openai', base: 'https://integrate.api.nvidia.com/v1',
+    blurb: 'Lots of open models to try. No card needed.', badge: 'Free to try',
+    keyUrl: 'https://build.nvidia.com/settings/api-keys', site: 'NVIDIA Build', keyStarts: 'nvapi-', match: /^nvapi-/,
+    prefer: [/^nvidia\/.*nemotron-3(?!.*(ultra|omni|vl)).*(super|lightning|nano)/, /^nvidia\/.*nemotron-3(?!.*(omni|vl))/, /llama-3\.3-70b-instruct$/, /instruct/, /./],
+    steps: ['Type your email, press “Next”, then sign in or make a free account.', 'Press the button that generates an API key, and give it any name.', 'Copy the key straight away. You may only see it once!'],
+    note: 'NVIDIA’s free access is for trying things out, and it limits how fast you can ask.',
+  },
+  {
     id: 'openrouter', name: 'OpenRouter', kind: 'openai', base: 'https://openrouter.ai/api/v1',
     blurb: 'One key for hundreds of models, some of them free.', badge: 'Free models',
     keyUrl: 'https://openrouter.ai/settings/keys', site: 'OpenRouter', keyStarts: 'sk-or-', match: /^sk-or-/,
@@ -55,7 +63,7 @@ export const PROVIDERS = [
     id: 'ollama', name: 'On this computer', maker: 'Ollama', kind: 'ollama', base: 'http://127.0.0.1:11434', local: true,
     blurb: 'Private and offline. No key needed. Likes a strong computer.', badge: 'Free forever',
     keyUrl: 'https://ollama.com/download', site: 'Ollama', prefer: [/./],
-    steps: ['Download Ollama and open the file.', 'Follow its installer until it finishes.', 'Come back here. Sprig will notice by itself.'],
+    steps: ['Download Ollama and open the file.', 'Follow its installer until it finishes.', 'Come back here. Cheapgeist will notice by itself.'],
   },
   {
     id: 'custom', name: 'Something else', kind: 'openai', base: '', custom: true,
@@ -73,7 +81,7 @@ export function detectProvider(key) {
 /** People paste keys with quotes, spaces, line breaks or a leading "Bearer". */
 export const cleanKey = (s) => String(s ?? '').replace(/^[\s"'`]+|[\s"'`]+$/g, '').replace(/^\s*(export\s+)?[A-Z_]+_API_KEY\s*=\s*/, '').replace(/^[\s"'`]*Bearer\s+/i, '').replace(/["'`\s\u200b\ufeff]/g, '');
 
-const NOT_CHAT = /embed|whisper|tts|speech|transcri|moderation|guard|rerank|dall-e|image|imagen|veo|sora|realtime|audio|live|ocr|aqa|robotics|computer-use|babbage|davinci|instruct-0|search-preview|lyria|voxtral|video|deep-research/i;
+const NOT_CHAT = /embed|safety|topic-control|decision-|reward|retriev|detector|\bparse|whisper|tts|speech|transcri|moderation|guard|rerank|dall-e|image|imagen|veo|sora|realtime|audio|live|ocr|aqa|robotics|computer-use|babbage|davinci|instruct-0|search-preview|lyria|voxtral|video|deep-research/i;
 export const isChatModel = (id) => !NOT_CHAT.test(id);
 
 const ver = (id) => (id.match(/\d+(\.\d+)?/g) || []).map(Number);
