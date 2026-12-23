@@ -9,9 +9,9 @@ export const PROVIDERS = [
   },
   {
     id: 'anthropic', name: 'Claude', maker: 'Anthropic', kind: 'anthropic', base: 'https://api.anthropic.com/v1',
-    blurb: 'Thoughtful writing, coding and long tasks.', keyUrl: 'https://platform.claude.com/settings/keys', site: 'Claude Console',
+    blurb: 'Thoughtful writing, coding and long tasks.', keyUrl: 'https://platform.claude.com/keys/api-keys', site: 'Claude Console',
     keyStarts: 'sk-ant-', match: /^sk-ant-/, prefer: [/opus-5-6/, /opus/, /sonnet/],
-    steps: ['Sign in, or make an account.', 'Press “Create Key” and give it any name.', 'Press “Copy”. You can only see the key once!'],
+    steps: ['Sign in, or make an account.', 'Press “Create key”. If it asks how to connect, pick “Somewhere else”.', 'Press “Copy”. You can only see the key once!'],
     note: 'You add a little credit first, then pay for what you use.',
   },
   {
@@ -38,7 +38,7 @@ export const PROVIDERS = [
     id: 'mistral', name: 'Mistral', kind: 'openai', base: 'https://api.mistral.ai/v1',
     blurb: 'Models made in Europe.', keyUrl: 'https://console.mistral.ai/api-keys', site: 'Mistral Console', keyStarts: 'letters and numbers',
     prefer: [/mistral-large-latest/, /mistral-medium-latest/, /latest/, /./],
-    steps: ['Sign in, or make an account.', 'Press “Create new key”.', 'Copy the key it shows you.'],
+    steps: ['Sign in, or make an account.', 'Press “New key” and give it any name.', 'Copy the key it shows you.'],
   },
   {
     id: 'deepseek', name: 'DeepSeek', kind: 'openai', base: 'https://api.deepseek.com',
@@ -47,7 +47,7 @@ export const PROVIDERS = [
     note: 'You add a little credit first, then pay for what you use.',
   },
   {
-    id: 'xai', name: 'Grok', maker: 'xAI', kind: 'openai', base: 'https://api.x.ai/v1',
+    id: 'xai', name: 'Grok', maker: 'xAI', kind: 'openai', base: 'https://api.grok.com/v1',
     blurb: 'Quick and conversational.', keyUrl: 'https://console.x.ai', site: 'xAI Console', keyStarts: 'xai-', match: /^xai-/,
     prefer: [/^grok-[\d.-]+$/, /^grok/], steps: ['Sign in, or make an account.', 'Open “API Keys” and press “Create”.', 'Copy the key it shows you.'],
   },
