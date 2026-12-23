@@ -1,0 +1,3 @@
+import mermaid from 'mermaid';
+mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', fontFamily: 'system-ui', themeVariables: window.DARK ? { darkMode: true, background: '#121715', primaryColor: '#1B2320', primaryTextColor: '#EDEFEB', primaryBorderColor: '#6FA194', lineColor: '#6FA194', textColor: '#EDEFEB' } : { background: '#F7F6F2', primaryColor: '#EBF0EC', primaryTextColor: '#1E2421', primaryBorderColor: '#2D4C45', lineColor: '#5C6661' } });
+mermaid.render('d', window.SRC).then(({ svg }) => { document.getElementById('root').innerHTML = svg; }).catch((e) => { document.getElementById('root').textContent = 'This diagram has a mistake in it.'; parent.postMessage({ sprig: 'error', text: String(e.message || e) }, '*'); });

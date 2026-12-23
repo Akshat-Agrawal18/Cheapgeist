@@ -1,0 +1,166 @@
+import { app, BrowserWindow, ipcMain, protocol, safeStorage, dialog, shell, Tray, Menu, globalShortcut, Notification, nativeTheme, nativeImage, session, clipboard, powerSaveBlocker, screen } from 'electron';
+import path from 'node:path'; import fs from 'node:fs'; import { randomBytes } from 'node:crypto'; import JSZip from 'jszip';
+import { createStore, uid, thread, plain, parseSkill } from './store.js'; import { createExtractor, MIME, ext } from './extract.js'; import { createWeb } from './web.js'; import { createConnectors } from './mcp.js';
+import { builtinTools } from './tools.js'; import { createEngine, friendlyError } from './engine.js'; import { listModels } from './adapters.js'; import { createScheduler, nextRun } from './schedule.js';
+import { PROVIDERS, providerById, pickDefault, isChatModel, cleanKey } from '../shared/providers.js'; import { ANTHROPIC_PRICES } from './prices.js';
+
+if (process.env.SPRIG_DATA) app.setPath('userData', process.env.SPRIG_DATA);
+if (!app.requestSingleInstanceLock()) app.quit();
+app.setAppUserModelId('app.sprig.desktop');
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }, { scheme: 'artifact', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+const DIST = import.meta.dirname ?? __dirname, UI = path.join(DIST, 'ui'), FRAME = path.join(DIST, 'frame');
+const APP_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src blob:; worker-src 'self' blob:; frame-src artifact:; base-uri 'none'; form-action 'none'";
+const ART_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' artifact: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline' artifact: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src data: blob:; media-src data: blob:; worker-src blob:; connect-src data: blob:; form-action 'none'; base-uri 'none'";
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', map: 'application/json' };
+const pages = new Map(); // artifact pages waiting to be shown, by unguessable token
+let win, quick, tray, quitting = false, store, engine, mcp, extract, web, scheduler, keepAwake = null, prices = {};
+const testMode = !!process.env.SPRIG_DATA;
+
+function serve(root, rel, headers) { const f = path.normalize(path.join(root, rel)); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) return new Response('Not found', { status: 404 }); return new Response(fs.readFileSync(f), { headers: { 'content-type': TYPES[ext(f)] || 'application/octet-stream', 'x-content-type-options': 'nosniff', ...headers } }); }
+const send = (chat, e) => { for (const w of [win, quick]) if (w && !w.isDestroyed()) w.webContents.send('ev', chat, e); };
+
+let util; // a hidden page of our own that turns PDFs into text
+async function pdfToText(buf) { if (!util || util.isDestroyed()) { util = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } }); await util.loadURL('app://sprig/util.html'); } return util.webContents.executeJavaScript(`pdfText(${JSON.stringify(buf.toString('base64'))})`); }
+async function toPdf(html) { const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } }); const token = putPage(html, 'default-src \'none\'; style-src \'unsafe-inline\'; img-src data:'); try { await w.loadURL(`artifact://page/${token}`); return await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { top: 0.8, bottom: 0.8, left: 0.8, right: 0.8 } }); } finally { w.destroy(); pages.delete(token); } }
+async function runJs(code, files) {
+  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, partition: 'js-runner', disableDialogs: true } }); const token = putPage('<!doctype html>', "default-src 'none'; script-src 'unsafe-eval' 'unsafe-inline'"); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault());
+  const ses = w.webContents.session; if (!ses.protocol.isProtocolHandled('artifact')) { ses.protocol.handle('artifact', artifactHandler); ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(artifact|devtools|data|blob):/.test(d.url) })); }
+  try { await w.loadURL(`artifact://page/${token}`);
+    const js = `(async()=>{const out=[];const f=(v)=>typeof v==='string'?v:(()=>{try{return JSON.stringify(v,null,1)??String(v)}catch{return String(v)}})();for(const k of ['log','info','warn','error','table'])console[k]=(...a)=>out.push(a.map(f).join(' '));const files=${JSON.stringify(files)};try{const A=Object.getPrototypeOf(async function(){}).constructor;const r=await new A('files',${JSON.stringify(code)})(files);if(r!==undefined)out.push(f(r))}catch(e){out.push('Error: '+(e&&e.stack||e))}return out.join('\\n')||'(no output)'})()`;
+    let t; const late = new Promise((_, r) => { t = setTimeout(() => { w.webContents.forcefullyCrashRenderer(); r(new Error('The code ran for more than 20 seconds and was stopped.')); }, 20000); }); try { return await Promise.race([w.webContents.executeJavaScript(js), late]); } finally { clearTimeout(t); }
+  } finally { pages.delete(token); if (!w.isDestroyed()) w.destroy(); }
+}
+function putPage(html, csp) { const t = randomBytes(18).toString('hex'); pages.set(t, { html, csp }); if (pages.size > 60) pages.delete(pages.keys().next().value); return t; }
+function artifactHandler(req) { const u = new URL(req.url); if (u.host === 'rt') return serve(FRAME, u.pathname.slice(1), { 'access-control-allow-origin': '*' }); const p = pages.get(u.pathname.slice(1)); if (!p) return new Response('Gone', { status: 404 }); return new Response(p.html, { headers: { 'content-type': TYPES.html, 'content-security-policy': p.csp || ART_CSP, 'x-content-type-options': 'nosniff' } }); }
+
+const inline = (s) => JSON.stringify(s).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+const ERR = `<script>addEventListener('error',e=>parent.postMessage({sprig:'error',text:String(e.message)},'*'));addEventListener('unhandledrejection',e=>parent.postMessage({sprig:'error',text:String(e.reason)},'*'));document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="http"]');if(a){e.preventDefault();parent.postMessage({sprig:'link',url:a.href},'*')}},true)</script>`;
+function framePage(type, content, dark) {
+  const base = `<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">${ERR}`;
+  if (type === 'html') return /<head[^>]*>/i.test(content) ? content.replace(/<head[^>]*>/i, (m) => m + base) : /^\s*<!doctype[^>]*>/i.test(content) ? content.replace(/^\s*<!doctype[^>]*>/i, (m) => m + base) : `<!doctype html>${base}${content}`;
+  if (type === 'svg') return `<!doctype html>${base}<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:${dark ? '#121715' : '#F7F6F2'}}svg{max-width:100%;max-height:100vh;height:auto}</style>${content}`;
+  if (type === 'mermaid') return `<!doctype html>${base}<style>body{margin:24px;display:grid;place-items:center;min-height:calc(100vh - 48px);background:${dark ? '#121715' : '#F7F6F2'}}</style><div id=root></div><script>window.SRC=${inline(content)};window.DARK=${!!dark}</script><script src="artifact://rt/mermaid.js"></script>`;
+  return `<!doctype html>${base}<style>body{margin:0}</style><div id=root></div><script>window.SRC=${inline(content)}</script><script src="artifact://rt/tailwind.js"></script><script src="artifact://rt/react.js"></script>`;
+}
+
+/* ---------- windows ---------- */
+const bg = () => (dark() ? '#121715' : '#F7F6F2'); const dark = () => nativeTheme.shouldUseDarkColors;
+const overlay = () => ({ color: '#00000000', symbolColor: dark() ? '#EDEFEB' : '#1E2421', height: 40 });
+function guard(w) { w.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; }); w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://sprig/')) { e.preventDefault(); openLink(url); } }); w.webContents.on('will-attach-webview', (e) => e.preventDefault()); }
+const openLink = (url) => { try { if (['https:', 'http:', 'mailto:'].includes(new URL(url).protocol)) shell.openExternal(url); } catch {} };
+const prefs = { preload: path.join(DIST, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true };
+function createWindow(show = true) {
+  let b = {}; try { b = JSON.parse(fs.readFileSync(store.path('window.json'), 'utf8')); const d = screen.getDisplayMatching(b).workArea; if (b.x > d.x + d.width - 80 || b.y > d.y + d.height - 80) b = {}; } catch {}
+  win = new BrowserWindow({ width: 1240, height: 820, ...b, minWidth: 420, minHeight: 520, show: false, backgroundColor: bg(), title: 'Sprig', icon: path.join(DIST, 'icon.png'), titleBarStyle: 'hidden', ...(process.platform === 'darwin' ? {} : { titleBarOverlay: overlay() }), webPreferences: prefs });
+  guard(win); win.loadURL('app://sprig/index.html'); if (show) win.once('ready-to-show', () => win.show());
+  win.on('close', (e) => { try { fs.writeFileSync(store.path('window.json'), JSON.stringify(win.getNormalBounds())); } catch {} if (!quitting && store.settings().tray && tray) { e.preventDefault(); win.hide(); } });
+  win.webContents.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit') win.reload(); });
+}
+const showMain = () => { if (!win || win.isDestroyed()) createWindow(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } };
+function showQuick() {
+  if (!store.settings().onboarded) return showMain(); if (quick && !quick.isDestroyed()) { if (quick.isVisible()) return quick.hide(); } else { quick = new BrowserWindow({ width: 660, height: 172, frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false, transparent: true, webPreferences: prefs }); guard(quick); quick.loadURL('app://sprig/index.html?quick=1'); quick.on('blur', () => { if (!testMode) quick.hide(); }); }
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; quick.setPosition(Math.round(d.x + (d.width - 660) / 2), Math.round(d.y + d.height * 0.26)); const go = () => { quick.show(); quick.focus(); quick.webContents.send('ev', null, { type: 'quick' }); }; quick.webContents.isLoading() ? quick.webContents.once('did-finish-load', go) : go();
+}
+function applySettings(s) {
+  nativeTheme.themeSource = s.theme; if (win && !win.isDestroyed()) { win.setBackgroundColor(bg()); if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay()); }
+  globalShortcut.unregisterAll(); let ok = true; if (s.quickKey) { try { ok = globalShortcut.register(s.quickKey, showQuick); } catch { ok = false; } }
+  if (s.tray && !tray) { tray = new Tray(nativeImage.createFromPath(path.join(DIST, 'icon.png')).resize({ width: 18, height: 18 })); tray.setToolTip('Sprig'); tray.on('click', showMain); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Sprig', click: showMain }, { label: 'Quick question', click: showQuick }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }])); } else if (!s.tray && tray) { tray.destroy(); tray = null; }
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] }); return ok;
+}
+function notify(chat, kind, text) { if (kind === 'ask' || (win && !win.isDestroyed() && !win.isFocused()) || !win?.isVisible()) { if (win?.isFocused() || !Notification.isSupported() || chat.private) return; const n = new Notification({ title: kind === 'ask' ? 'Sprig has a question' : chat.title || 'Your answer is ready', body: text || '' }); n.on('click', () => { showMain(); send(null, { type: 'open', chat: chat.id }); }); n.show(); } }
+
+/* ---------- prices ---------- */
+const price = (provider, model) => { if (provider === 'ollama') return { in: 0, out: 0 }; const m = (store.providers()[provider]?.models || []).find((x) => x.id === model); if (m?.price && m.price.in >= 0) return m.price; if (provider === 'anthropic') return ANTHROPIC_PRICES[model.replace(/-\d{8}$/, '')] || null; const ns = { google: 'google', openai: 'openai', mistral: 'mistralai', deepseek: 'deepseek', xai: 'x-ai' }[provider]; return ns ? prices[`${ns}/${model}`] || null : null; };
+async function loadPrices() { try { const c = JSON.parse(fs.readFileSync(store.path('prices.json'), 'utf8')); prices = c.list; if (Date.now() - c.ts < 864e5) return; } catch {} if (!store.settings().priceList || !store.settings().onboarded || testMode) return; try { const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(15000) }); const list = {}; for (const m of (await r.json()).data) if (!m.id.includes(':')) list[m.id] = { in: +m.pricing.prompt * 1e6, out: +m.pricing.completion * 1e6 }; prices = list; fs.writeFileSync(store.path('prices.json'), JSON.stringify({ ts: Date.now(), list })); } catch {} }
+
+/* ---------- what the interface may ask for ---------- */
+const need = (id) => { const c = store.chat(id); if (!c) throw new Error('This chat no longer exists.'); return c; };
+const view = (c) => { const { undo, busy, ...r } = c; return { ...r, undoable: Object.keys(undo || {}), running: engine.running().includes(c.id) }; };
+const providerView = () => PROVIDERS.map(({ match, prefer, ...p }) => { const c = store.providers()[p.id]; return { ...p, connected: !!c, hasKey: !!store.getSecret(`provider:${p.id}`), base: c?.base || p.base, models: (c?.models || []).map((m) => ({ ...m, price: price(p.id, m.id) })) }; });
+const launch = (chat, o) => { engine.run(chat, o).catch((e) => send(chat.id, { type: 'failed', text: e.message })); awake(); };
+function awake() { const on = engine.running().length > 0; if (on && keepAwake === null) keepAwake = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && keepAwake !== null) { powerSaveBlocker.stop(keepAwake); keepAwake = null; } }
+async function takeFile(owner, name, buf) { if (buf.length > 100e6) throw new Error(`${name} is over 100 MB.`); const e = ext(name); if (MIME[e]?.startsWith('image/') && buf.length > 20e6) throw new Error('This picture is over 20 MB.'); const { mime, text } = await extract(name, buf); return store.putFile(owner, name, mime, buf, text); }
+const boot = () => ({ settings: store.settings(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable() });
+
+const api = {
+  boot, setSettings: (v) => { const s = store.setSettings(v); const quickOk = applySettings(s); return { ...s, quickOk }; },
+  openLink, clipboard: () => clipboard.readText().slice(0, 500), copy: (t) => clipboard.writeText(String(t)),
+  async copyImage(t) { clipboard.writeImage(nativeImage.createFromDataURL(t)); },
+  // providers
+  async connect(id, { key, base } = {}) {
+    const p = providerById(id); if (!p) throw new Error('Unknown provider'); const k = key ? cleanKey(key) : store.getSecret(`provider:${id}`); const b = (base || store.providers()[id]?.base || p.base).trim().replace(/\/$/, '');
+    if (p.custom) { let u; try { u = new URL(b); } catch { throw new Error('Type the full web address, starting with https://'); } if (u.protocol !== 'https:' && !/^(localhost|127\.|192\.168\.|10\.|\[::1\])/.test(u.hostname)) throw new Error('For your safety the address must start with https://'); }
+    if (!k && !p.local && !p.custom) throw new Error('Paste your key first.');
+    let models; try { models = await listModels(p, { key: k, base: b }); } catch (e) { const f = friendlyError(e, p); throw new Error(`${f.title}. ${f.text}`); }
+    models = models.filter((m) => isChatModel(m.id)); if (!models.length && !p.local) throw new Error('This key works, but it has no chat models.');
+    if (k) store.setSecret(`provider:${id}`, k); store.setProvider(id, { base: b === p.base ? undefined : b, models, at: Date.now() });
+    const s = store.settings(); const def = pickDefault(p, models); if (def && (!s.provider || !store.providers()[s.provider])) store.setSettings({ provider: id, model: def }); return { providers: providerView(), settings: store.settings(), model: def };
+  },
+  useProvider(id) { const c = store.providers()[id]; const m = pickDefault(providerById(id), c.models); return store.setSettings({ provider: id, model: m }); },
+  disconnect(id) { store.setSecret(`provider:${id}`, ''); store.setProvider(id, null); if (store.settings().provider === id) { const n = Object.keys(store.providers())[0]; store.setSettings(n ? { provider: n, model: pickDefault(providerById(n), store.providers()[n].models) } : { provider: null, model: null }); } return { providers: providerView(), settings: store.settings() }; },
+  async ollamaUp() { try { const r = await fetch(`${store.providers().ollama?.base || providerById('ollama').base}/api/tags`, { signal: AbortSignal.timeout(1500) }); return { up: r.ok, models: ((await r.json()).models || []).map((m) => m.name) }; } catch { return { up: false, models: [] }; } },
+  async ollamaPull(name) { if (!/^[\w./:-]{1,120}$/.test(name)) throw new Error('That is not a model name.'); const r = await fetch(`${providerById('ollama').base}/api/pull`, { method: 'POST', body: JSON.stringify({ model: name }) }); if (!r.ok) throw new Error(await r.text()); let buf = ''; const dec = new TextDecoder(); for await (const c of r.body) { buf += dec.decode(c, { stream: true }); const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) if (l.trim()) { const e = JSON.parse(l); if (e.error) throw new Error(e.error); send(null, { type: 'pull', name, status: e.status, pct: e.total ? Math.round((e.completed || 0) / e.total * 100) : null }); } } return true; },
+  // chats
+  chats: () => store.index(), chat: (id) => view(need(id)),
+  newChat: (v = {}) => { const { project, mode, folder, private: priv, provider, model, effort, style, web: w, research, permission } = v; if (folder && !allowedFolders.has(folder) && !store.index().some((m) => store.chat(m.id)?.folder === folder)) throw new Error('Choose the folder first.'); return view(store.newChat({ project, mode, folder, private: priv, provider, model, effort, style, web: w, research, permission })); },
+  setChat: (id, v) => { const c = need(id); const ok = ['title', 'starred', 'project', 'provider', 'model', 'effort', 'style', 'web', 'research', 'permission', 'leaf']; for (const k of ok) if (k in v) c[k] = v[k]; if (v.title) c.renamed = true; if (Object.keys(c.messages).length) store.saveChat(c, false); return view(c); },
+  deleteChats: (ids) => { for (const id of ids) { engine.stop(id); store.deleteChat(id); } return store.index(); },
+  send: (id, { text, files, edit }) => { const c = need(id); if (c.busy) throw new Error('Wait for the answer, or press Stop.'); const m = engine.addUser(c, { text: String(text || ''), files: files || [], ...(edit ? { parent: c.messages[edit].parent } : {}) }); launch(c); return view(c) && m; },
+  retry: (id, msgId, o = {}) => { const c = need(id); if (c.busy) throw new Error('Wait for the answer, or press Stop.'); c.leaf = c.messages[msgId].parent; launch(c, o); },
+  resume: (id) => { const c = need(id); launch(c, { resume: c.leaf }); },
+  pickBranch: (id, msgId) => { const c = need(id); let cur = msgId; for (;;) { const kids = Object.values(c.messages).filter((m) => m.parent === cur).sort((a, b) => b.ts - a.ts); if (!kids.length) break; cur = kids[0].id; } c.leaf = cur; store.saveChat(c, false); return view(c); },
+  rate: (id, msgId, v) => { const c = need(id); c.messages[msgId].rating = v; store.saveChat(c, false); },
+  stop: (id) => engine.stop(id), answer: (askId, v) => engine.answer(askId, v), undo: (id, msgId) => engine.undo(need(id), msgId),
+  search: (q) => store.search(q),
+  // files
+  addFile: (owner, name, bytes) => takeFile(owner, name, Buffer.from(bytes)), fileText: (f) => store.fileText(f).slice(0, 200000), fileData: (f) => `data:${f.mime};base64,${store.fileBytes(f).toString('base64')}`,
+  async pickFolder() { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Choose a folder' }); if (r.canceled) return null; allowedFolders.add(r.filePaths[0]); return r.filePaths[0]; },
+  async saveMade(chat, made) { const src = madePath(chat, made); const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), made.name) }); if (r.canceled) return null; fs.copyFileSync(src, r.filePath); return r.filePath; },
+  async openMade(chat, made) { const dir = path.join(app.getPath('temp'), 'sprig'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, path.basename(made.name)); fs.copyFileSync(madePath(chat, made), f); if (/\.(docx|xlsx|pptx|pdf|csv|txt|md|png|jpg|json)$/i.test(f)) { const e = await shell.openPath(f); if (e) throw new Error(e); } else shell.showItemInFolder(f); },
+  async saveText(name, text) { const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), path.basename(name).replace(/[<>:"|?*/\\]/g, '_')) }); if (r.canceled) return null; fs.writeFileSync(r.filePath, text); return r.filePath; },
+  openFolder: (id) => shell.openPath(need(id).folder),
+  frame: (type, content, isDark) => `artifact://page/${putPage(framePage(type, String(content), isDark))}`,
+  // projects
+  projects: () => store.projects(), saveProject: (v) => { const old = v.id ? store.project(v.id) : {}; const { id, name, about, instructions, starred } = v; return store.saveProject({ ...old, ...Object.fromEntries(Object.entries({ id, name, about, instructions, starred }).filter(([, x]) => x !== undefined)) }); }, deleteProject: (id) => { store.deleteProject(id); return store.projects(); },
+  addProjectFile: async (id, name, bytes) => { const f = await takeFile(id, name, Buffer.from(bytes)); const p = store.project(id); return store.saveProject({ ...p, files: [...p.files, f] }); }, addProjectText: (id, name, text) => { const p = store.project(id); return store.saveProject({ ...p, files: [...p.files, store.putFile(id, `${name}.txt`, 'text/plain', Buffer.from(text), text)] }); },
+  dropProjectFile: (id, fid) => { const p = store.project(id); const f = p.files.find((x) => x.id === fid); if (f) store.dropFile(f); return store.saveProject({ ...p, files: p.files.filter((x) => x.id !== fid) }); },
+  // memory, skills, connectors, schedules
+  memory: () => store.memory(), setMemory: (v) => { store.setMemory(v); return v; },
+  skills: () => store.skills(), saveSkill: (id, raw) => { store.saveSkill(id, raw); return store.skills(); }, toggleSkill: (id, off) => { store.toggleSkill(id, off); return store.skills(); }, deleteSkill: (id) => { store.deleteSkill(id); return store.skills(); },
+  async importSkill(name, bytes) { const buf = Buffer.from(bytes); if (/\.md$/i.test(name)) store.saveSkill(null, buf.toString('utf8')); else { const z = await JSZip.loadAsync(buf); const main = Object.keys(z.files).filter((n) => /(^|\/)SKILL\.md$/i.test(n)).sort((a, b) => a.length - b.length)[0]; if (!main) throw new Error('This file has no SKILL.md inside, so it is not a skill.'); const root = main.replace(/SKILL\.md$/i, ''); const extra = {}; let size = 0; for (const [n, f] of Object.entries(z.files)) if (!f.dir && n.startsWith(root) && n !== main) { const b = await f.async('nodebuffer'); size += b.length; if (size > 30e6) throw new Error('This skill is too big.'); extra[n.slice(root.length)] = b; } store.saveSkill(null, await z.file(main).async('string'), extra); } return store.skills(); },
+  connectors: () => mcp.state(),
+  async saveConnector(v) { const id = v.id || uid(); if (!v.name?.trim()) throw new Error('Give it a name.'); if (!v.url && !v.command) throw new Error('Add a web address or a command.'); const list = store.connectors(); const old = list.find((c) => c.id === id); const c = { ...old, id, name: v.name.trim(), url: v.url || undefined, command: v.command || undefined, args: v.args || [], off: false }; if (!old && v.command) { const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Cancel', 'Add it'], defaultId: 0, cancelId: 0, title: 'Sprig', message: `Let “${c.name}” run on this computer?`, detail: `It starts this program whenever Sprig is open:\n\n${v.command} ${(v.args || []).join(' ')}\n\nOnly add connectors from people you trust.` }); if (r.response !== 1) return mcp.state(); } if (v.secrets) store.setSecret(`connector:${id}`, JSON.stringify(v.secrets)); store.setConnectors(old ? list.map((x) => x.id === id ? c : x) : [...list, c]); await mcp.start(c); return mcp.state(); },
+  async toggleConnector(id, off) { store.setConnectors(store.connectors().map((c) => c.id === id ? { ...c, off } : c)); if (off) await mcp.stop(id); else await mcp.start(store.connectors().find((c) => c.id === id)); return mcp.state(); }, async deleteConnector(id) { await mcp.stop(id); store.setSecret(`connector:${id}`, ''); store.setConnectors(store.connectors().filter((c) => c.id !== id)); return mcp.state(); }, ruleConnector: (id, tool, rule) => { store.setConnectors(store.connectors().map((c) => c.id === id ? { ...c, rules: { ...c.rules, [tool]: rule } } : c)); return mcp.state(); },
+  schedules: () => store.schedules(), saveSchedule: (v) => { const { title, prompt, every, time, day, folder, provider, model, off, id } = v; if (folder && !allowedFolders.has(folder) && !store.schedules().some((x) => x.folder === folder)) throw new Error('Choose the folder first.'); const s = { ...store.schedules().find((x) => x.id === id), id: id || uid(), title, prompt, every, time, day, folder, provider, model, off: !!off }; s.next = nextRun(s); store.setSchedules([...store.schedules().filter((x) => x.id !== s.id), s]); return store.schedules(); }, deleteSchedule: (id) => { store.setSchedules(store.schedules().filter((s) => s.id !== id)); return store.schedules(); }, runSchedule: (id) => startSchedule(store.schedules().find((s) => s.id === id)),
+  usage: () => store.usage(),
+  async transcribe(bytes) { const s = store.settings(), key = (p) => store.getSecret(`provider:${p}`); const o = key('groq') ? ['https://api.groq.com/openai/v1', key('groq'), 'whisper-large-v3-turbo'] : key('openai') ? ['https://api.openai.com/v1', key('openai'), 'gpt-4o-mini-transcribe'] : null; if (!o) throw new Error('no-voice'); const f = new FormData(); f.append('file', new Blob([Buffer.from(bytes)], { type: 'audio/webm' }), 'voice.webm'); f.append('model', o[2]); const r = await fetch(`${o[0]}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${o[1]}` }, body: f, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('The voice service could not listen to that. Try again.'); return (await r.json()).text; },
+  canTranscribe: () => !!(store.getSecret('provider:groq') || store.getSecret('provider:openai')),
+  improve: (text, provider, model) => engine.complete(provider, model, 'You turn a rough idea into clear standing instructions for an AI assistant. Reply with only the instructions.', text),
+  // your data
+  exportChat: async (id) => { const c = need(id); return api.saveText(`${c.title || 'chat'}.md`, `# ${c.title}\n\n${thread(c).map((m) => `**${m.role === 'user' ? 'You' : 'Assistant'}**\n\n${plain(m)}`).join('\n\n---\n\n')}\n`); },
+  async exportAll() { const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), `Sprig backup ${new Date().toISOString().slice(0, 10)}.zip`) }); if (r.canceled) return null; const z = new JSZip(); const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name), n = rel ? `${rel}/${e.name}` : e.name; if (e.isDirectory()) walk(f, n); else if (n !== 'secrets.json') z.file(n, fs.readFileSync(f)); } }; walk(store.root, ''); fs.writeFileSync(r.filePath, await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })); return r.filePath; },
+  async importAll() { const r = await dialog.showOpenDialog(win, { filters: [{ name: 'Sprig backup', extensions: ['zip'] }], properties: ['openFile'] }); if (r.canceled) return 0; const z = await JSZip.loadAsync(fs.readFileSync(r.filePaths[0])); let n = 0; for (const [k, f] of Object.entries(z.files)) { if (f.dir || !/^(chats|projects|files|made|skills)\//.test(k)) continue; const t = path.resolve(store.root, k); if (!t.startsWith(store.root + path.sep) || fs.existsSync(t)) continue; const b = await f.async('nodebuffer'); if (/^chats\/[\w-]+\.json$/.test(k)) { const c = JSON.parse(b); delete c.folder; delete c.allow; delete c.undo; delete c.permission; store.saveChat(c, false); n++; } else { fs.mkdirSync(path.dirname(t), { recursive: true }); fs.writeFileSync(t, b); } } return n; },
+  openData: () => shell.openPath(store.root), deleteAll: () => { for (const id of engine.running()) engine.stop(id); store.wipe(); return store.index(); },
+  quickSend: (text) => { const c = store.newChat({}); engine.addUser(c, { text }); launch(c); quick?.hide(); showMain(); send(null, { type: 'open', chat: c.id }); }, quickHide: () => quick?.hide(),
+};
+const allowedFolders = new Set(); if (testMode && process.env.SPRIG_TEST_FOLDER) allowedFolders.add(process.env.SPRIG_TEST_FOLDER);
+const madePath = (chat, made) => { if (!/^\w+$/.test(made.id) || !/^[\w-]+$/.test(chat)) throw new Error('Bad file'); return store.path('made', chat, `${made.id}-${path.basename(made.name)}`); };
+function startSchedule(s) { const c = store.newChat({ title: s.title, renamed: true, folder: s.folder, provider: s.provider, model: s.model, schedule: s.id }); engine.addUser(c, { text: s.prompt }); launch(c); send(null, { type: 'chats' }); return c.id; }
+
+app.on('second-instance', showMain); app.on('activate', showMain); app.on('before-quit', () => { quitting = true; }); app.on('window-all-closed', () => { if (!tray) app.quit(); }); app.on('will-quit', () => { globalShortcut.unregisterAll(); mcp?.stopAll(); });
+app.on('web-contents-created', (_, wc) => wc.on('will-attach-webview', (e) => e.preventDefault()));
+app.whenReady().then(async () => {
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
+  const plainKey = !safeStorage.isEncryptionAvailable(); const crypt = plainKey ? { enc: (s) => `p:${Buffer.from(s).toString('base64')}`, dec: (s) => Buffer.from(s.slice(2), 'base64').toString() } : { enc: (s) => safeStorage.encryptString(s).toString('base64'), dec: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')) };
+  store = createStore(path.join(app.getPath('userData'), 'data'), crypt);
+  protocol.handle('app', (req) => { const u = new URL(req.url); return u.host === 'sprig' ? serve(UI, decodeURIComponent(u.pathname).slice(1) || 'index.html', { 'content-security-policy': APP_CSP }) : new Response('', { status: 404 }); });
+  protocol.handle('artifact', artifactHandler);
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb((wc === win?.webContents) && ((perm === 'media' && d.isMainFrame && !(d.mediaTypes || []).includes('video')) || perm === 'clipboard-sanitized-write') && d.isMainFrame)); session.defaultSession.setPermissionCheckHandler((wc, perm, origin, d) => wc === win?.webContents && d.isMainFrame !== false && ['media', 'clipboard-sanitized-write'].includes(perm));
+  extract = createExtractor(pdfToText); web = createWeb((...a) => extract(...a)); mcp = createConnectors(store, () => send(null, { type: 'connectors' }));
+  const tools = builtinTools({ store, web, extract: (...a) => extract(...a), toPdf, runJs, mcp }); const trash = (f) => shell.trashItem(f);
+  engine = createEngine({ store, tools, price, trash, notify, emit: (id, e) => { send(id, e); if (e.type === 'end') awake(); } });
+  ipcMain.handle('api', async (e, method, args) => { if (!e.senderFrame?.url.startsWith('app://sprig/') || e.senderFrame.parent || !Object.hasOwn(api, method)) return { error: 'Not allowed' }; try { return { value: await api[method](...args) }; } catch (x) { return { error: x.message || String(x) }; } });
+  nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setBackgroundColor(bg()); if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay()); } send(null, { type: 'theme', dark: dark() }); });
+  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3);
+  if (testMode) globalThis.sprigTest = { showQuick, scheduler, store, pages };
+});
