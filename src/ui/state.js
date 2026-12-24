@@ -3,6 +3,7 @@ export const api = new Proxy({}, { get: (_, m) => (...a) => window.cheapgeist.ca
 let S = { ready: false, route: { name: 'home' }, chat: null, chats: [], projects: [], providers: [], settings: {}, running: [], toast: null, panel: null, notice: '', rail: innerWidth > 820, draft: {} };
 const subs = new Set();
 export const get = () => S;
+matchMedia('(max-width: 820px)').addEventListener('change', (e) => set({ rail: !e.matches }));
 export const set = (v) => { S = { ...S, ...(typeof v === 'function' ? v(S) : v) }; subs.forEach((f) => f()); };
 export const useS = (sel) => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => sel(S));
 let tt; export const toast = (text) => { clearTimeout(tt); set({ toast: text }); tt = setTimeout(() => set({ toast: null }), 3500); };
