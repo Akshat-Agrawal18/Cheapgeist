@@ -1,7 +1,7 @@
 {
   "name": "cheapgeist",
   "productName": "Cheapgeist",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "The AI app that haunts your computer instead of your credit card. Private, free, works with any API key.",
   "main": "dist/main.cjs",
   "private": true,
