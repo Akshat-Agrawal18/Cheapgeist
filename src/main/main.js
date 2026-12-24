@@ -96,12 +96,13 @@ const api = {
   async copyImage(t) { clipboard.writeImage(nativeImage.createFromDataURL(t)); },
   // providers
   async connect(id, { key, base } = {}) {
-    const p = providerById(id); if (!p) throw new Error('Unknown provider'); const k = key ? cleanKey(key) : store.getSecret(`provider:${id}`); const b = (base || store.providers()[id]?.base || p.base).trim().replace(/\/$/, '');
-    if (p.custom) { let u; try { u = new URL(b); } catch { throw new Error('Type the full web address, starting with https://'); } if (u.protocol !== 'https:' && !/^(localhost|127\.|192\.168\.|10\.|\[::1\])/.test(u.hostname)) throw new Error('For your safety the address must start with https://'); }
+    const p = providerById(id); if (!p) throw new Error('Unknown provider'); const old = store.providers()[id]; const b = (base || old?.base || p.base).trim().replace(/\/$/, ''); const moved = p.custom && old && b !== (old.base || p.base); // a saved key stays with the address it was typed for
+    const k = key ? cleanKey(key) : moved ? '' : store.getSecret(`provider:${id}`);
+    if (p.custom) { let u; try { u = new URL(b); } catch { throw new Error('Type the full web address, starting with https://'); } if (u.protocol !== 'https:' && !(u.protocol === 'http:' && localHost(u.hostname))) throw new Error('For your safety the address must start with https://'); }
     if (!k && !p.local && !p.custom) throw new Error('Paste your key first.');
     let models; try { models = await listModels(p, { key: k, base: b }); } catch (e) { const f = friendlyError(e, p); throw new Error(`${f.title}. ${f.text}`); }
     models = models.filter((m) => isChatModel(m.id)); if (!models.length && !p.local) throw new Error('This key works, but it has no chat models.');
-    if (k) store.setSecret(`provider:${id}`, k); store.setProvider(id, { base: b === p.base ? undefined : b, models, at: Date.now() });
+    if (k || moved) store.setSecret(`provider:${id}`, k); store.setProvider(id, { base: b === p.base ? undefined : b, models, at: Date.now() });
     const s = store.settings(); const def = pickDefault(p, models); if (def && (!s.provider || !store.providers()[s.provider])) store.setSettings({ provider: id, model: def, ...(p.local ? { effort: 'low' } : {}) }); return { providers: providerView(), settings: store.settings(), model: def };
   },
   useProvider(id) { const c = store.providers()[id]; const m = pickDefault(providerById(id), c.models); return store.setSettings({ provider: id, model: m }); },
