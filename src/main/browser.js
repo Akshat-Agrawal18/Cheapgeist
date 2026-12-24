@@ -31,7 +31,7 @@ export function createBrowser({ prefs, guard, background, onEvent, home = 'https
     if (!up()) {
       if (!ses) { ses = session.fromPartition('persist:browser'); fence(ses); ses.setUserAgent(ses.getUserAgent().replace(/ (cheapgeist|Electron)\/\S+/gi, '')); }
       win = new BrowserWindow({ width: 1180, height: 820, minWidth: 480, minHeight: 400, show: false, title: 'Cheapgeist browser', backgroundColor: background(), webPreferences: prefs }); guard(win); win.loadURL('app://cheapgeist/index.html?bar=1'); win.on('page-title-updated', (e) => e.preventDefault());
-      view = new WebContentsView({ webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true, backgroundThrottling: false } }); win.contentView.addChildView(view);
+      view = new WebContentsView({ webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true, backgroundThrottling: false } }); win.contentView.addChildView(view); view.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
       const fit = () => { const [w, h] = win.getContentSize(); view.setBounds({ x: 0, y: BAR, width: w, height: Math.max(0, h - BAR) }); }; fit(); win.on('resize', fit);
       const web = (u) => /^https?:/i.test(u); wc().setWindowOpenHandler(({ url }) => { if (web(url)) view.webContents.loadURL(url).catch(() => {}); return { action: 'deny' }; }); wc().on('will-navigate', (e, url) => { if (!web(url)) e.preventDefault(); });
       for (const ev of ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page', 'page-title-updated']) wc().on(ev, tell); const v = view; win.on('closed', () => { v.webContents?.close(); if (view === v) { view = null; win = null; } });
