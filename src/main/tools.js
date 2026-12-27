@@ -51,9 +51,16 @@ export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [
     // An address the model made up could carry private words out, so unknown addresses are shown to the person first.
     { ask: (a, c) => { const same = (u) => { try { const x = new URL(u); x.hash = ''; return x.href.replace(/\/$/, ''); } catch { return u; } }; const known = new Set((c.seenText().match(/https?:\/\/[^\s<>"'`]+/g) || []).flatMap((u) => [u, u.replace(/[)\].,;:!?*_|]+$/, '')]).map(same)); return known.has(same(a.url)) ? null : { title: 'Open this web page?', detail: a.url, key: `page:${host(a.url)}` }; } });
 
+  // A page, file or app can carry words meant to plant a lasting instruction. Once a chat has taken any in, the person confirms memory changes.
+  const OWN = new Set(['create_artifact', 'update_artifact', 'create_file', 'run_javascript', 'remember', 'forget', 'update_plan', 'write_file', 'edit_file', 'move_file', 'delete_file', 'read_skill']);
+  const outside = (c) => !!c.project?.files.length || thread(c.chat).some((m) => m.role === 'user' ? m.files?.length : m.parts?.some((p) => p.t === 'tool' && p.status !== 'denied' && !OWN.has(p.name)));
+  const NOTE = 'This chat has read pages, files or app data, so check that this is what you want.';
+
   add('remember', 'memory', 'Save one lasting fact about the person (a preference, their work, a goal) for future chats. Do not save secrets, passing details, or things they did not say.', S({ fact: str('One short sentence') }),
-    (a) => { store.setMemory([...store.memory(), { id: uid(), text: a.fact.slice(0, 400), ts: Date.now() }]); return { text: 'Saved.', meta: { memory: a.fact } }; });
-  add('forget', 'memory', 'Remove a saved memory by id.', S({ id: str('Memory id') }), (a) => { store.setMemory(store.memory().filter((m) => m.id !== a.id)); return 'Removed.'; });
+    (a) => { store.setMemory([...store.memory(), { id: uid(), text: a.fact.slice(0, 400), ts: Date.now() }]); return { text: 'Saved.', meta: { memory: a.fact } }; },
+    { ask: (a, c) => outside(c) ? { title: 'Remember this about you?', detail: String(a.fact).slice(0, 400), note: NOTE } : null });
+  add('forget', 'memory', 'Remove a saved memory by id.', S({ id: str('Memory id') }), (a) => { store.setMemory(store.memory().filter((m) => m.id !== a.id)); return 'Removed.'; },
+    { ask: (a, c) => outside(c) ? { title: 'Forget this memory?', detail: store.memory().find((m) => m.id === a.id)?.text || a.id, note: NOTE } : null });
   add('search_past_chats', 'past', 'Search the person’s earlier chats on this computer by keywords.', S({ query: str('A few keywords') }),
     (a, c) => store.search(a.query).filter((r) => r.id !== c.chat.id).slice(0, 6).map((r) => { const ch = store.chat(r.id); const w = a.query.toLowerCase().split(/\s+/)[0]; return `## ${r.title} (${new Date(r.updated).toDateString()})\n${thread(ch).filter((m) => plain(m).toLowerCase().includes(w)).slice(0, 4).map((m) => `${m.role}: ${clip(plain(m), 700)}`).join('\n')}`; }).join('\n\n') || 'Nothing found.');
   add('read_skill', 'skills', 'Open the full instructions of a skill before doing the kind of work it covers.', S({ id: str('Skill id'), file: str('Optional extra file inside the skill') }, ['id']),

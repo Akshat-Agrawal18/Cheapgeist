@@ -104,3 +104,17 @@ test('create_file, artifacts and memory', async (t) => {
   assert.throws(() => ctx.chat.artifacts && setup(t).get('update_artifact').run({ id: 'no', content: 'x' }, ctx), /No artifact/);
   await run('remember', { fact: 'likes tea' }); assert.equal(store.memory()[0].text, 'likes tea'); await run('forget', { id: store.memory()[0].id }); assert.deepEqual(store.memory(), []);
 });
+test('remember and forget ask first once the chat has read something from outside', (t) => {
+  const { get, ctx, chat } = setup(t); const ask = (n, a) => get(n).ask(a, ctx);
+  const say = (role, more) => { const m = { id: `m${Object.keys(chat.messages).length}`, parent: chat.leaf, role, ts: 1, ...more }; chat.messages[m.id] = m; chat.leaf = m.id; };
+  say('user', { text: 'I like tea', files: [] }); say('assistant', { parts: [{ t: 'tool', name: 'run_javascript', status: 'done' }, { t: 'tool', name: 'read_page', status: 'denied' }] });
+  assert.equal(ask('remember', { fact: 'likes tea' }), null); assert.equal(ask('forget', { id: 'x' }), null);
+  say('assistant', { parts: [{ t: 'tool', name: 'read_page', status: 'done' }] });
+  assert.equal(ask('remember', { fact: 'likes tea' }).detail, 'likes tea'); assert.equal(ask('remember', { fact: 'likes tea' }).key, undefined, 'no "always yes" for this one'); assert.ok(ask('forget', { id: 'x' }));
+});
+test('an attached file or a connector also counts as outside', (t) => {
+  for (const more of [{ role: 'user', text: 'hi', files: [{ name: 'a.pdf' }] }, { role: 'assistant', parts: [{ t: 'tool', name: 'garden__water_plants', status: 'error' }] }]) {
+    const { get, ctx, chat } = setup(t); chat.messages.m = { id: 'm', parent: null, ts: 1, ...more }; chat.leaf = 'm';
+    assert.ok(get('remember').ask({ fact: 'x' }, ctx));
+  }
+});
