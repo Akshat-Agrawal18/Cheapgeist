@@ -76,7 +76,7 @@ It has a dark mode. Of course it has a dark mode, it's a ghost.
 
 Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server and I don't track you, mostly because I'd have no idea what to do with the information.
 
-What does leave: your message goes to the provider you picked, along with whatever files or memory the answer needs. Their privacy rules apply from there, so read them if it matters. Web searches and connectors talk to those services when you use them. With Ollama, the chatting itself never leaves the building.
+What does leave: once a day the app asks GitHub for the newest version number, which you can switch off. Your message goes to the provider you picked, along with whatever files or memory the answer needs. Their privacy rules apply from there, so read them if it matters. Web searches and connectors talk to those services when you use them. With Ollama, the chatting itself never leaves the building.
 
 Your keys sit on your computer, locked with Windows' own encryption.
 
@@ -86,7 +86,7 @@ This app is young, and I'd rather you heard it from me.
 
 - Most of the tests use pretend servers. One small real model, through Ollama, has been through the whole app from start to finish. Paid keys and the NVIDIA one still need real people to try them.
 - Not every connector sign-in has been proven. Google, Slack, Microsoft 365 and a few others make you register your own app ID first, which is exactly as fun as it sounds. Figma, Gamma, Square and Vercel only let in apps they've approved, and I'm not on the list.
-- No cloud sync or phone app, and it won't update itself. Check back here now and then.
+- No cloud sync or phone app, and it won't update itself. It will tell you when a new version is out, and installing it is up to you.
 
 Found something broken? [Open an issue](../../issues) and be as dramatic as you like. Just leave your API key out of it.
 

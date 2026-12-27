@@ -7,7 +7,7 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 1. **A five-year-old can start.** One question per screen, one big button, plain words, no jargon.
 2. **Yours, on your computer.** Chats, files, memory and keys never leave the machine. The network is
    used only for: the model provider you chose, web pages you ask it to look up, connectors you add,
-   and (optional) a public price list.
+   and (both can be switched off) a public price list and the newest version number from GitHub.
 3. **Calm.** Palette rules: Warm Paper 60, Soft Mist 30, Deep Sage 10. Amber appears only where money
    or value is shown (prices, "Free to start"). Never pure white on pure black. Lots of space.
 
@@ -27,7 +27,9 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 - Renderer: sandboxed, context isolated, strict CSP, no remote content.
 - Artifacts: sandboxed iframe on a separate scheme, no connect, no remote images.
 - Folder tools cannot leave the chosen folder (symlinks resolved). Changes and commands ask first.
-- Page reader refuses private network addresses. Pages not mentioned in the chat ask first.
+- Page reader refuses private network addresses. It opens without asking only what the person typed, search results and pages already opened; links written inside a page or file ask first.
+- Once a chat has read pages, files or app data, saving or forgetting a memory asks first.
+- The new version check reads only a version number and never downloads or installs.
 - Keys are encrypted by the operating system (DPAPI on Windows) and never sent to the interface.
 - Cheapgeist's browser is a separate window with its own cookies. It asks for each new site, and again before buttons that buy, send or delete. It never fills passwords, codes or card numbers, and page text is marked as untrusted.
 - Mouse and keyboard control is off until turned on, asks in every chat, shows a banner, and stops on Esc. It refuses terminals, password managers and Cheapgeist's own windows.
@@ -39,4 +41,4 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 - `src/main/plugins.js`, `src/shared/plugins.json` plugin stores on GitHub and the shelf that comes with Cheapgeist
 
 ## Not included
-Cloud sync, phone remote control, sharing links, SSH and pull request tools, automatic updates (needs a place to host them).
+Cloud sync, phone remote control, sharing links, SSH and pull request tools, automatic updates (the installer is unsigned, so the app only says when a new version is out).
