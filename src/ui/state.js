@@ -30,7 +30,7 @@ export const siblings = (chat, m) => Object.values(chat.messages).filter((x) => 
 const patchMsg = (id, f) => set((s) => { const m = s.chat?.messages[id]; if (!m) return {}; return { chat: { ...s.chat, messages: { ...s.chat.messages, [id]: f(m) } } }; });
 window.cheapgeist.on((chatId, e) => {
   if (!chatId) {
-    if (e.type === 'open') { refresh(); go('chat', e.chat); } else if (e.type === 'theme') theme(e.dark); else if (e.type === 'chats') refresh(); dispatchEvent(new CustomEvent('cheapgeist', { detail: e })); return;
+    if (e.type === 'open') { refresh(); go('chat', e.chat); } else if (e.type === 'theme') theme(e.dark); else if (e.type === 'chats') refresh(); else if (e.type === 'update') set({ update: e.update }); dispatchEvent(new CustomEvent('cheapgeist', { detail: e })); return;
   }
   if (e.type === 'start') set((s) => ({ running: [...new Set([...s.running, chatId])] }));
   if (e.type === 'end' || e.type === 'failed') { set((s) => ({ running: s.running.filter((x) => x !== chatId) })); refresh(); }

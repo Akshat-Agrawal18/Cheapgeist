@@ -9,4 +9,5 @@ import './safety.test.js';
 import './schedule.test.js';
 import './store.test.js';
 import './tools.test.js';
+import './updates.test.js';
 import './web.test.js';

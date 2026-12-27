@@ -74,3 +74,17 @@ test('the same file is not made twice in one answer', async (t) => {
   const msg = await engine.run(chat); await settled(); const made = msg.parts.filter((p) => p.t === 'tool');
   assert.equal(made.length, 2); assert.ok(made[0].meta.made); assert.equal(made[1].meta, undefined); assert.match(s.requests.filter((r) => r.json.tools).at(-1).json.messages.at(-1).content, /already made/);
 });
+test('only addresses the person or a search gave are opened without asking', async (t) => {
+  const asked = []; const urls = ['https://typed.test/a', 'https://found.test/b', 'https://in-page.test/c', 'https://in-file.test/d']; let n = 0;
+  const s = await serve(t, (_q, res, r) => reply(res, !r.json.tools ? say('A title') : n < urls.length ? call('read_page', { url: urls[n++] }) : say('Done.')));
+  const store = createStore(path.join(tmpDir(t), 'data'), { enc: (v) => v, dec: (v) => v });
+  store.setProvider('custom', { base: s.url, models: [{ id: 'm' }] }); store.setSecret('provider:custom', 'K');
+  const web = { read: async (url) => ({ title: 'P', url, text: 'see https://in-page.test/c' }) };
+  let engine; engine = createEngine({ store, tools: builtinTools({ store, web, extract: createExtractor(async () => ''), mcp: { tools: () => [] } }), price: () => null, trash: async () => {}, emit: (_id, e) => { if (e.type === 'part' && e.part.ask) setImmediate(() => { if (e.part.ask) { asked.push(e.part.ask.detail); engine.answer(e.part.ask.id, 'no'); } }); } });
+  const chat = store.newChat({ provider: 'custom', model: 'm', web: true });
+  chat.messages.old = { id: 'old', parent: null, role: 'assistant', ts: 1, parts: [{ t: 'tool', s: 0, id: 'w', name: 'web_search', status: 'done', input: {}, result: '1. F\nhttps://found.test/b\nsnippet https://in-snippet.test/', meta: { urls: ['https://found.test/b'] } }] }; chat.leaf = 'old';
+  const file = store.putFile(chat.id, 'links.txt', 'text/plain', Buffer.from('x'), 'https://in-file.test/d');
+  engine.addUser(chat, { text: 'read https://typed.test/a please', files: [file] });
+  await engine.run(chat); await settled();
+  assert.deepEqual([...new Set(asked)], ['https://in-page.test/c', 'https://in-file.test/d']);
+});
