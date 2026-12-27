@@ -1,0 +1,31 @@
+name: Windows check
+# A one-off check of the built installer before 1.4. This branch is not for merging.
+on:
+  push:
+    branches: [claude/1.4-windows-check]
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:win -- --publish never
+      - name: Drive the built app
+        shell: pwsh
+        run: |
+          $env:GEIST_EXE = "$PWD\release\win-unpacked\Cheapgeist.exe"
+          node tests/e2e/run.mjs
+      - name: Upgrade from 1.3.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.3.0 --pattern 'Cheapgeist-Setup-1.3.0.exe' --dir old
+          node tests/e2e/upgrade.mjs old\Cheapgeist-Setup-1.3.0.exe release\Cheapgeist-Setup-1.4.0.exe
