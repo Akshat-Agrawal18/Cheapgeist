@@ -49,10 +49,11 @@ export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [
   add('read_page', 'web', 'Read a web page or online PDF as text.', S({ url: str('Full https address') }),
     async (a, c) => { const r = await web.read(a.url, c.signal); return { text: clip(`${r.title}\n${r.url}\n\n${r.text}`), meta: { links: [{ title: r.title || r.url, url: r.url }] } }; },
     // An address the model made up could carry private words out, so unknown addresses are shown to the person first.
-    { ask: (a, c) => { const same = (u) => { try { const x = new URL(u); x.hash = ''; return x.href.replace(/\/$/, ''); } catch { return u; } }; const known = new Set((c.seenText().match(/https?:\/\/[^\s<>"'`]+/g) || []).flatMap((u) => [u, u.replace(/[)\].,;:!?*_|]+$/, '')]).map(same)); return known.has(same(a.url)) ? null : { title: 'Open this web page?', detail: a.url, key: `page:${host(a.url)}` }; } });
+    { ask: (a, c) => { // The whole address has to match, including what follows #. A known address may also open without its # part.
+      const same = (u) => { try { return new URL(u).href.replace(/\/(?=#|$)/, ''); } catch { return u; } }; const known = new Set((c.seenText().match(/https?:\/\/[^\s<>"'`]+/g) || []).flatMap((u) => [u, u.replace(/[)\].,;:!?*_|]+$/, '')]).flatMap((u) => [u, u.replace(/#.*/, '')]).map(same)); return known.has(same(a.url)) ? null : { title: 'Open this web page?', detail: a.url, key: `page:${host(a.url)}` }; } });
 
   // A page, file or app can carry words meant to plant a lasting instruction. Once a chat has taken any in, the person confirms memory changes.
-  const OWN = new Set(['create_artifact', 'update_artifact', 'create_file', 'run_javascript', 'remember', 'forget', 'update_plan', 'write_file', 'edit_file', 'move_file', 'delete_file', 'read_skill']);
+  const OWN = new Set(['create_artifact', 'update_artifact', 'create_file', 'run_javascript', 'remember', 'forget', 'update_plan', 'write_file', 'edit_file', 'move_file', 'delete_file']);
   const outside = (c) => !!c.project?.files.length || thread(c.chat).some((m) => m.role === 'user' ? m.files?.length : m.parts?.some((p) => p.t === 'tool' && p.status !== 'denied' && !OWN.has(p.name)));
   const NOTE = 'This chat has read pages, files or app data, so check that this is what you want.';
 

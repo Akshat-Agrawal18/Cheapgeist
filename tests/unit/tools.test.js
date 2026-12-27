@@ -118,3 +118,13 @@ test('an attached file or a connector also counts as outside', (t) => {
     assert.ok(get('remember').ask({ fact: 'x' }, ctx));
   }
 });
+test('read_page asks when something is added after # to a known address', (t) => {
+  const { get, ctx } = setup(t); const ask = (url) => get('read_page').ask({ url }, ctx);
+  assert.ok(ask('https://example.com/page#private-words'), 'a new # part is a new address');
+  ctx.seenText = () => 'see https://guide.test/a#intro';
+  assert.equal(ask('https://guide.test/a#intro'), null); assert.equal(ask('https://guide.test/a'), null); assert.ok(ask('https://guide.test/a#other'));
+});
+test('a skill someone else wrote also counts as outside', (t) => {
+  const { get, ctx, chat } = setup(t); chat.messages.m = { id: 'm', parent: null, ts: 1, role: 'assistant', parts: [{ t: 'tool', name: 'read_skill', status: 'done' }] }; chat.leaf = 'm';
+  assert.ok(get('remember').ask({ fact: 'x' }, ctx));
+});
