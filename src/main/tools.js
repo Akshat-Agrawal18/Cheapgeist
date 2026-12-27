@@ -45,7 +45,7 @@ export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [
     S({ code: str('JavaScript') }), async (a, c) => { const files = {}; for (const m of thread(c.chat)) for (const f of m.files || []) files[f.name] = store.fileText(f); if (c.project) for (const f of c.project.files) files[f.name] ??= store.fileText(f); return clip(await runJs(a.code, files), 20000); });
 
   add('web_search', 'web', 'Search the web for current facts. Returns titles, addresses and short summaries. Open the best ones with read_page before relying on them, and cite sources as Markdown links.', S({ query: str('A short search') }),
-    async (a, c) => { const r = await web.search(a.query, c.signal); return { text: r.length ? r.map((x, i) => `${i + 1}. ${x.title}\n${x.url}\n${x.text}`).join('\n\n') : 'No results.', meta: { links: r.slice(0, 8).map(({ title, url }) => ({ title, url })) } }; });
+    async (a, c) => { const r = await web.search(a.query, c.signal); return { text: r.length ? r.map((x, i) => `${i + 1}. ${x.title}\n${x.url}\n${x.text}`).join('\n\n') : 'No results.', meta: { links: r.slice(0, 8).map(({ title, url }) => ({ title, url })), urls: r.map((x) => x.url) } }; });
   add('read_page', 'web', 'Read a web page or online PDF as text.', S({ url: str('Full https address') }),
     async (a, c) => { const r = await web.read(a.url, c.signal); return { text: clip(`${r.title}\n${r.url}\n\n${r.text}`), meta: { links: [{ title: r.title || r.url, url: r.url }] } }; },
     // An address the model made up could carry private words out, so unknown addresses are shown to the person first.

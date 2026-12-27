@@ -109,7 +109,8 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
     const add = (t, s, delta) => { const l = msg.parts.at(-1); if (l?.t === t && l.s === s) l.text += delta; else msg.parts.push({ t, s, text: delta, ts: Date.now() }); const b = buf.at(-1); if (b?.t === t && b.s === s) b.text += delta; else buf.push({ t, s, text: delta }); timer ??= setTimeout(flush, 40); };
     const seen = { text: null };
     const ctx = { chat, project, signal: ac.signal, read: new Set(), webOn: chat.web ?? st.webSearch, trash, emit: (e) => { flush(); emit(chat.id, e.type === 'artifact' ? { ...e, artifact: chat.artifacts[e.id] } : e); },
-      seenText: () => [...thread(chat).map((m) => m.role === 'user' ? `${m.text} ${(m.files || []).map((f) => store.fileText(f)).join(' ')}` : (m.parts || []).filter((p) => p.t === 'tool' && ['web_search', 'read_page'].includes(p.name)).map((p) => p.result).join(' ')), project?.instructions, st.about].join(' '),
+      // Addresses that open without asking: ones the person typed, search results and pages already opened. Links written inside a page or a file are not.
+      seenText: () => [...thread(chat).map((m) => m.role === 'user' ? m.text : (m.parts || []).filter((p) => p.t === 'tool').flatMap((p) => p.meta?.urls || (['web_search', 'read_page'].includes(p.name) ? (p.meta?.links || []).map((l) => l.url) : [])).join(' ')), project?.instructions, st.about].join(' '),
       backup: (f) => { const b = (chat.undo ??= {})[msg.id] ??= {}; if (f in b || Object.keys(b).length > 200) return; try { const buf_ = fs.existsSync(f) ? fs.readFileSync(f) : null; if (buf_ && buf_.length > 5e6) return; if (buf_) { const dir = store.path('made', chat.id); fs.mkdirSync(dir, { recursive: true }); const n = `undo-${uid()}`; fs.writeFileSync(path.join(dir, n), buf_); b[f] = n; } else b[f] = null; } catch {} } };
     try {
       if (!c || !model) throw Object.assign(new Error('Pick a provider and model first.'), { setup: true });
