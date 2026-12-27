@@ -187,7 +187,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   const plainKey = !safeStorage.isEncryptionAvailable(); const crypt = plainKey ? { enc: (s) => `p:${Buffer.from(s).toString('base64')}`, dec: (s) => Buffer.from(s.slice(2), 'base64').toString() } : { enc: (s) => safeStorage.encryptString(s).toString('base64'), dec: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')) };
   store = createStore(path.join(app.getPath('userData'), 'data'), crypt);
-  updates = createUpdates({ store, current: app.getVersion(), url: process.env.GEIST_UPDATE_URL });
+  updates = createUpdates({ store, current: app.getVersion(), url: testMode ? process.env.GEIST_UPDATE_URL : undefined });
   protocol.handle('app', (req) => { const u = new URL(req.url); return u.host === 'cheapgeist' ? serve(UI, decodeURIComponent(u.pathname).slice(1) || 'index.html', { 'content-security-policy': APP_CSP }) : new Response('', { status: 404 }); });
   protocol.handle('artifact', artifactHandler);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb((wc === win?.webContents) && ((perm === 'media' && d.isMainFrame && !(d.mediaTypes || []).includes('video')) || perm === 'clipboard-sanitized-write') && d.isMainFrame)); session.defaultSession.setPermissionCheckHandler((wc, perm, origin, d) => wc === win?.webContents && d.isMainFrame !== false && ['media', 'clipboard-sanitized-write'].includes(perm));

@@ -26,7 +26,7 @@ export function createUpdates({ store, current, url, now = Date.now }) {
   return {
     known, latest: () => read().version || null,
     /** Once a day, only after setup, and only while the person leaves it switched on. Failing is not worth a message. */
-    async auto() { const s = store.settings(); if (s.onboarded && s.updateCheck && !(now() - read().ts < DAY)) await look().catch(() => {}); return known(); },
+    async auto() { const s = store.settings(), age = now() - read().ts; if (s.onboarded && s.updateCheck && !(age >= 0 && age < DAY)) await look().catch(() => {}); return known(); },
     /** The button: always looks, and says so if it cannot. */
     async check() { let version; try { version = await look(); } catch { throw new Error('Could not check just now. Try again later.'); } return { latest: version, newer: !!newer(version) }; },
   };

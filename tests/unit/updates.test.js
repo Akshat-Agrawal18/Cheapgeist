@@ -26,6 +26,12 @@ test('checks once a day, remembers the answer, and can be switched off', async (
   assert.deepEqual(await u.check(), { latest: '1.5.0', newer: true }, 'the button still works');
   assert.equal(createUpdates({ store, current: '1.5.0', url: s.url, now: () => now }).known(), null, 'no notice once updated');
 });
+test('a clock that was set back does not stop the daily check', async (t) => {
+  const s = await serve(t, (_q, res) => sendJson(res, 200, { tag_name: 'v1.5.0' }));
+  const store = createStore(tmpDir(t), { enc: (v) => v, dec: (v) => v }); store.setSettings({ onboarded: true }); let now = 1e12;
+  const u = createUpdates({ store, current: '1.4.0', url: s.url, now: () => now });
+  await u.auto(); now -= 400 * 24 * 3600e3; await u.auto(); assert.equal(s.requests.length, 2);
+});
 test('a failed check is quiet when automatic and explained when asked for', async (t) => {
   const s = await serve(t, (_q, res) => sendJson(res, 403, { message: 'rate limit' }));
   const store = createStore(tmpDir(t), { enc: (v) => v, dec: (v) => v }); store.setSettings({ onboarded: true });
