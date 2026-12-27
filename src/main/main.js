@@ -3,7 +3,7 @@ import path from 'node:path'; import fs from 'node:fs'; import { randomBytes } f
 import { createStore, uid, thread, plain, parseSkill } from './store.js'; import { createExtractor, MIME, ext } from './extract.js'; import { createWeb } from './web.js'; import { createConnectors } from './mcp.js';
 import { builtinTools } from './tools.js'; import { createEngine, friendlyError } from './engine.js'; import { listModels } from './adapters.js'; import { createScheduler, nextRun } from './schedule.js';
 import { createBrowser, browserTools } from './browser.js'; import { createScreen, screenTools } from './screen.js'; import { createPlugins } from './plugins.js'; import HANDS from './hands.ps1'; import SHELF from '../shared/plugins.json';
-import { createRuntime } from './runtime.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
+import { createRuntime } from './runtime.js'; import { createUpdates, releasePage, RELEASES } from './updates.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
 import { localHost, inBackup, runLine } from './safety.js'; import { PROVIDERS, providerById, pickDefault, isChatModel, cleanKey } from '../shared/providers.js'; import { ANTHROPIC_PRICES } from './prices.js';
 
 if (process.env.GEIST_DATA) app.setPath('userData', process.env.GEIST_DATA);
@@ -18,7 +18,7 @@ const APP_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe
 const ART_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' artifact: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline' artifact: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src data: blob:; media-src data: blob:; worker-src blob:; connect-src data: blob:; form-action 'none'; base-uri 'none'";
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', map: 'application/json' };
 const pages = new Map(); // artifact pages waiting to be shown, by unguessable token
-let win, quick, tray, quitting = false, store, engine, mcp, extract, web, scheduler, browser, hands, plugins, keepAwake = null, prices = {};
+let win, quick, tray, quitting = false, store, engine, mcp, extract, web, scheduler, browser, hands, plugins, updates, keepAwake = null, prices = {};
 const testMode = !!process.env.GEIST_DATA;
 
 function serve(root, rel, headers) { const f = path.normalize(path.join(root, rel)); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) return new Response('Not found', { status: 404 }); return new Response(fs.readFileSync(f), { headers: { 'content-type': TYPES[ext(f)] || 'application/octet-stream', 'x-content-type-options': 'nosniff', ...headers } }); }
@@ -81,6 +81,10 @@ function notify(chat, kind, text) { if (kind === 'ask' && hands?.active() === ch
 const price = (provider, model) => { if (provider === 'ollama') return { in: 0, out: 0 }; const m = (store.providers()[provider]?.models || []).find((x) => x.id === model); if (m?.price && m.price.in >= 0) return m.price; if (provider === 'anthropic') return ANTHROPIC_PRICES[model.replace(/-\d{8}$/, '')] || null; const ns = { google: 'google', openai: 'openai', mistral: 'mistralai', deepseek: 'deepseek', xai: 'x-ai' }[provider]; return ns ? prices[`${ns}/${model}`] || null : null; };
 async function loadPrices() { try { const c = JSON.parse(fs.readFileSync(store.path('prices.json'), 'utf8')); prices = c.list; if (Date.now() - c.ts < 864e5) return; } catch {} if (!store.settings().priceList || !store.settings().onboarded || testMode) return; try { const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(15000) }); const list = {}; for (const m of (await r.json()).data) if (!m.id.includes(':')) list[m.id] = { in: +m.pricing.prompt * 1e6, out: +m.pricing.completion * 1e6 }; prices = list; fs.writeFileSync(store.path('prices.json'), JSON.stringify({ ts: Date.now(), list })); } catch {} }
 
+/* ---------- new versions ---------- */
+const tellUpdate = (update) => send(null, { type: 'update', update });
+function lookForUpdate() { if (testMode && !process.env.GEIST_UPDATE_URL) return; updates.auto().then(tellUpdate).catch(() => {}); }
+
 /* ---------- what the interface may ask for ---------- */
 const need = (id) => { const c = store.chat(id); if (!c) throw new Error('This chat no longer exists.'); return c; };
 const view = (c) => { const { undo, busy, ...r } = c; return { ...r, undoable: Object.keys(undo || {}), running: engine.running().includes(c.id) }; };
@@ -88,10 +92,12 @@ const providerView = () => PROVIDERS.map(({ match, prefer, ...p }) => { const c 
 const launch = (chat, o) => { engine.run(chat, o).catch((e) => send(chat.id, { type: 'failed', text: e.message })); awake(); };
 function awake() { const on = engine.running().length > 0; if (on && keepAwake === null) keepAwake = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && keepAwake !== null) { powerSaveBlocker.stop(keepAwake); keepAwake = null; } }
 async function takeFile(owner, name, buf) { if (buf.length > 100e6) throw new Error(`${name} is over 100 MB.`); const e = ext(name); if (MIME[e]?.startsWith('image/') && buf.length > 20e6) throw new Error('This picture is over 20 MB.'); const { mime, text } = await extract(name, buf); return store.putFile(owner, name, mime, buf, text); }
-const boot = () => ({ settings: store.settings(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable() });
+const boot = () => ({ settings: store.settings(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), update: updates.known(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable() });
 
 const api = {
-  boot, setSettings: (v) => { const s = store.setSettings(v); const quickOk = applySettings(s); return { ...s, quickOk }; },
+  boot, setSettings: (v) => { const s = store.setSettings(v); const quickOk = applySettings(s); if ('updateCheck' in v || 'onboarded' in v) { tellUpdate(updates.known()); lookForUpdate(); } return { ...s, quickOk }; },
+  async checkUpdate() { const r = await updates.check(); tellUpdate(r.newer ? { version: r.latest } : null); return r; },
+  openUpdate: () => { const v = updates.latest(); openLink(v ? releasePage(v) : RELEASES); },
   openLink, clipboard: () => clipboard.readText().slice(0, 500), copy: (t) => clipboard.writeText(String(t)),
   async copyImage(t) { clipboard.writeImage(nativeImage.createFromDataURL(t)); },
   // providers
@@ -181,6 +187,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   const plainKey = !safeStorage.isEncryptionAvailable(); const crypt = plainKey ? { enc: (s) => `p:${Buffer.from(s).toString('base64')}`, dec: (s) => Buffer.from(s.slice(2), 'base64').toString() } : { enc: (s) => safeStorage.encryptString(s).toString('base64'), dec: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')) };
   store = createStore(path.join(app.getPath('userData'), 'data'), crypt);
+  updates = createUpdates({ store, current: app.getVersion(), url: process.env.GEIST_UPDATE_URL });
   protocol.handle('app', (req) => { const u = new URL(req.url); return u.host === 'cheapgeist' ? serve(UI, decodeURIComponent(u.pathname).slice(1) || 'index.html', { 'content-security-policy': APP_CSP }) : new Response('', { status: 404 }); });
   protocol.handle('artifact', artifactHandler);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb((wc === win?.webContents) && ((perm === 'media' && d.isMainFrame && !(d.mediaTypes || []).includes('video')) || perm === 'clipboard-sanitized-write') && d.isMainFrame)); session.defaultSession.setPermissionCheckHandler((wc, perm, origin, d) => wc === win?.webContents && d.isMainFrame !== false && ['media', 'clipboard-sanitized-write'].includes(perm));
@@ -192,6 +199,6 @@ app.whenReady().then(async () => {
   engine = createEngine({ store, tools, price, trash, notify, emit: (id, e) => { send(id, e); if (e.type === 'end') { awake(); browser.release(id); hands.finish(id); } } });
   ipcMain.handle('api', async (e, method, args) => { if (!e.senderFrame?.url.startsWith('app://cheapgeist/') || e.senderFrame.parent || !Object.hasOwn(api, method)) return { error: 'Not allowed' }; try { return { value: await api[method](...args) }; } catch (x) { return { error: x.message || String(x) }; } });
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setBackgroundColor(bg()); if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay()); } send(null, { type: 'theme', dark: dark() }); });
-  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3);
+  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3); lookForUpdate(); setInterval(lookForUpdate, 6 * 3600e3);
   if (testMode) globalThis.cheapgeistTest = { showQuick, scheduler, store, pages, browser, hands };
 });
