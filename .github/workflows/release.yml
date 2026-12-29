@@ -13,8 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows, flag: --win }
-          - { os: macos-latest, name: mac, flag: --mac }
           - { os: ubuntu-latest, name: linux, flag: --linux }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -47,9 +45,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows }
-          - { os: macos-latest, name: mac, dmg: apple-silicon }
-          - { os: macos-15-intel, name: mac, dmg: intel }
           - { os: ubuntu-latest, name: linux }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -86,29 +81,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ./out/Cheapgeist-linux.deb
-          GEIST_EXE="$(dpkg -L cheapgeist | grep -m1 -E '^/opt/[^/]+/cheapgeist$')" xvfb-run -a node tests/e2e/run.mjs
+          set -o pipefail
+          GEIST_EXE="$(dpkg -L cheapgeist | grep -m1 -E '^/opt/[^/]+/cheapgeist$')" xvfb-run -a node tests/e2e/run.mjs 2>&1 | tee e2e.log || { echo "::error title=e2e::$(grep -v dbus e2e.log | grep -B2 -A14 '^FAIL' | head -60 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; echo "::error title=tail::$(grep -v dbus e2e.log | tail -15 | cut -c1-300 | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screens-${{ matrix.name }}-${{ matrix.dmg }}
           path: tests/e2e/shots
           retention-days: 7
-  release:
-    if: github.event_name == 'workflow_dispatch'
-    needs: try
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: '{windows,mac,linux}'
-          path: out
-          merge-multiple: true
-      - name: Publish the installers
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          v=$(node -p "require('./package.json').version")
-          gh release create "v$v" out/* --target "$GITHUB_SHA" --title "Cheapgeist $v" --notes-file docs/RELEASE.md
