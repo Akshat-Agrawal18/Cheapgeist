@@ -24,7 +24,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq aapt dalvik-exchange zipalign apksigner
       - name: Build the app, with the window open to the test
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/android-all.jar" https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/android-all.jar" https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar
           sed -i 's/web = new WebView(this);/WebView.setWebContentsDebuggingEnabled(true);\n        web = new WebView(this);/' android/java/app/cheapgeist/phone/MainActivity.java
           ANDROID_JAR="$RUNNER_TEMP/android-all.jar" android/build.sh "$RUNNER_TEMP/phone.apk"
       - name: Start a virtual phone
