@@ -1,35 +1,52 @@
 <p align="center"><img src="build/icon.png" width="120" alt="Cheapgeist logo: a winking ghost with a leaf for a hat"></p>
 <h1 align="center">Cheapgeist</h1>
 <p align="center"><b>The AI app that haunts your computer instead of your credit card.</b></p>
-<p align="center"><a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe">Download for Windows</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg">Mac</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb">Linux</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
+<p align="center"><a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe">Download for Windows</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg">Mac</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb">Linux</a> · <a href="#start-here-five-minutes-no-degree-required">Start free</a> · <a href="CONTRIBUTING.md">Help out</a></p>
 
-<p align="center">A free AI chat app for Windows. Use your own key, or a model on your own PC. <a href="https://akshat-apps.vercel.app/cheapgeist"><b>See what it does and get it</b></a></p>
+<p align="center">A free, open-source alternative to the Claude and ChatGPT desktop apps, for Windows, Mac and Linux. Use free models, your own key, or a model on your own computer. <a href="https://akshat-apps.vercel.app/cheapgeist"><b>See what it does and get it</b></a></p>
 
 ![Cheapgeist's home screen, being suspiciously calm](docs/images/home.png)
 
 You know how this goes. You wanted to ask a robot one question about your lease, and now you have an account, a monthly plan and your most embarrassing 2 a.m. thoughts sitting on somebody else's server.
 
-Cheapgeist is a desktop AI app for people who'd rather not. It's free. There's no sign-up, because there's nothing to sign up to. You bring an API key from whichever company you currently dislike the least, and you pay them for what you use. Didn't use it this month? Then you owe nobody anything. Scandalous, I know.
-
-And if even that feels like commitment, run a model on your own machine with [Ollama](https://ollama.com) and pay zero.
+Cheapgeist is a desktop AI app for people who'd rather not have all their eggs in one company's basket. It's free, and there's no Cheapgeist account, because there's nothing to sign up to. You choose who does the thinking: free models, a company you pay only for what you use, or a model on your own machine with [Ollama](https://ollama.com) for zero. Swap whenever you like.
 
 ## Is this for you?
 
 Yes, if you've ever cancelled a subscription and felt taller. Yes, if you have an API key lying around and nothing nice to plug it into. Also yes if you just want your chats stored on your own computer, where the only person snooping is your little brother.
 
-If you're happy in the big companies' apps, stay there. They're good, and I won't make it weird.
+If you're happy in the big companies' apps, stay there, or keep both. They're good, and I won't make it weird.
+
+## Next to Claude and ChatGPT
+
+| | Cheapgeist | Claude app | ChatGPT app |
+|---|---|---|---|
+| Price | Free app. Models can be free or paid | Free plan, then Pro at $20 a month | Free plan, then Plus at $20 a month |
+| Whose AI answers | Your pick of many companies, or your own computer | Anthropic's | OpenAI's |
+| Where your chats are kept | On your computer | With your Anthropic account | With your OpenAI account |
+| Without internet | Yes, with Ollama | No | No |
+| Can you read the code | Yes | No | No |
+
+What they do that Cheapgeist doesn't:
+
+- You sign in and go. There's no model to choose.
+- You can talk with them out loud, back and forth. Cheapgeist reads answers aloud, but doesn't hold a spoken conversation.
+- ChatGPT makes pictures from a description. Cheapgeist doesn't.
+- Their phone apps work on their own. Cheapgeist on a phone needs your computer switched on.
+- They install without a warning from your computer and update themselves.
+
+Prices are in US dollars, from [claude.com/pricing](https://claude.com/pricing) and [OpenAI's help page](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus), checked on 29 December 2026.
 
 ## Start here (five minutes, no degree required)
 
 1. Download the installer: [Windows](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe) (64-bit), [Mac with Apple chip](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg), [older Intel Mac](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-intel.dmg) or [Ubuntu and Debian Linux](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb). Mac and Linux builds are new.
 2. Open it. (On a Mac, drag Cheapgeist to Applications, and if it will not open, go to **System Settings → Privacy & Security** and press **Open Anyway**.) Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
-3. Type your name.
-4. Pick a brain. That's what the app calls a model provider, because "model provider" puts people to sleep.
-5. Paste your key. Say hi.
+3. Press **Start free**, then **Sign in with OpenRouter**. Sign in or make a free account, say yes, and come back. Nothing to copy, no card.
+4. Type your name if you like. Say hi.
 
-No key yet? Read on, my penniless friend.
+Free means about 50 requests a day, and some free models save what you type and learn from it, so keep private things to yourself. Prefer nothing leaves your machine? Press **Keep everything on this computer** instead. Already pay for a key? Press **Use Claude, OpenAI, another company, or a key you have**. A Claude or ChatGPT plan is not a key.
 
-## Get a free NVIDIA key (no card, no tears)
+## Another free way: an NVIDIA key (no card, no tears)
 
 NVIDIA, the graphics card people, let you try a pile of open models for free. A key is just a long password that lets Cheapgeist talk to them for you.
 
@@ -37,7 +54,7 @@ NVIDIA, the graphics card people, let you try a pile of open models for free. A 
 2. Type your email and press **Next**. Sign in, or make a free account if you're new.
 3. Press the button that generates an API key. If it wants a name, call it anything. "Gerald" works.
 4. Copy the key now, because you may not get to see it again. It's a long line of gibberish, usually starting with `nvapi-`.
-5. In Cheapgeist, choose **NVIDIA**, paste the key and you're done.
+5. In Cheapgeist, press **Use Claude, OpenAI, another company, or a key you have**, choose **NVIDIA**, paste the key and you're done.
 
 Already past the setup screen? Open **Settings**, then **Brains**, and add NVIDIA there.
 
@@ -52,11 +69,11 @@ The small print, minus the small part: NVIDIA says this free access is for [tryi
 
 ## Other brains it gets along with
 
-Google Gemini and Groq both let you start for free. OpenRouter has some free models too. Claude, OpenAI, Mistral, DeepSeek and Grok want a bit of credit first, then charge for what you use. Anything else that speaks the OpenAI format goes under **Something else**.
+Groq lets you start for free. So does Google Gemini in most places, but in the UK, EU and Switzerland [Google's terms](https://ai.google.dev/gemini-api/terms) ask apps like this one to use a paid account. Claude, OpenAI, Mistral, DeepSeek and Grok want a bit of credit first, then charge for what you use. Anything else that speaks the OpenAI format goes under **Something else**.
 
 You can switch in the middle of a conversation. Nobody's feelings get hurt.
 
-![Choosing a brain](docs/images/pick.png)
+![The first screen, with a free way to start](docs/images/pick.png)
 
 ## What it does all day
 
@@ -97,6 +114,7 @@ Your keys sit on your computer, locked with Windows' own encryption.
 
 This app is young, and I'd rather you heard it from me.
 
+- **Start free** (the OpenRouter sign-in) has only been tried against a pretend OpenRouter. If it gives you trouble, please tell me.
 - Most of the tests use pretend servers. One small real model, through Ollama, has been through the whole app from start to finish. Paid keys and the NVIDIA one still need real people to try them.
 - Not every connector sign-in has been proven. Google, Slack, Microsoft 365 and a few others make you register your own app ID first, which is exactly as fun as it sounds. Figma, Gamma, Square and Vercel only let in apps they've approved, and I'm not on the list.
 - The phone link is new. It has been tested with a pretend phone, so real ones may find things.
