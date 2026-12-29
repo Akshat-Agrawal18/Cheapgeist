@@ -1,9 +1,12 @@
-Now it tells you when there's something newer. Which would have been handy last time.
+Cheapgeist now installs on Mac and Linux too, and the Windows download is smaller.
 
-- **New version notice.** Cheapgeist asks GitHub once a day for the newest version number and shows a line on the home screen if you're behind. It never downloads or installs anything by itself. Switch it off in **Settings**, then **Your data**.
-- **It asks before remembering, if it has been reading.** Once a chat has taken in a web page, a file or app data, saving or forgetting a memory needs your yes.
-- **It asks before following links it found.** Addresses you typed and search results still open straight away. A link written inside a page or a file is shown to you first.
+| Your computer | Download |
+|---|---|
+| Windows (64-bit) | `Cheapgeist-Setup.exe` |
+| Mac with Apple chip | `Cheapgeist-mac-apple-silicon.dmg` |
+| Older Intel Mac | `Cheapgeist-mac-intel.dmg` |
+| Ubuntu or Debian Linux | `Cheapgeist-linux.deb` |
 
-**Download the `Cheapgeist-Setup` file below** (64-bit Windows). It installs over your current version, and your chats and keys stay put. It isn't signed, so Windows may complain. Press **More info**, then **Run anyway**.
+It installs over your current version, and your chats and keys stay put. It isn't signed with a paid certificate, so your computer may complain. Windows: press **More info**, then **Run anyway**. Mac: **System Settings → Privacy & Security → Open Anyway**. Mouse and keyboard control is not on Mac yet.
 
 No API key? The README walks you through getting a free one from NVIDIA.

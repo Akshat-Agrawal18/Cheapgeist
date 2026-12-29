@@ -1,7 +1,7 @@
 <p align="center"><img src="build/icon.png" width="120" alt="Cheapgeist logo: a winking ghost with a leaf for a hat"></p>
 <h1 align="center">Cheapgeist</h1>
 <p align="center"><b>The AI app that haunts your computer instead of your credit card.</b></p>
-<p align="center"><a href="../../releases/latest">Download for Windows</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
+<p align="center"><a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe">Download for Windows</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg">Mac</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb">Linux</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
 
 ![Cheapgeist's home screen, being suspiciously calm](docs/images/home.png)
 
@@ -19,8 +19,8 @@ If you're happy in the big companies' apps, stay there. They're good, and I won'
 
 ## Start here (five minutes, no degree required)
 
-1. [Download the installer](../../releases/latest). It's the file called `Cheapgeist-Setup`, followed by a version number, and it needs 64-bit Windows.
-2. Open it. Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
+1. Download the installer: [Windows](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe) (64-bit), [Mac with Apple chip](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg), [older Intel Mac](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-intel.dmg) or [Ubuntu and Debian Linux](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb). Mac and Linux builds are new.
+2. Open it. (On a Mac, drag Cheapgeist to Applications, and if it will not open, go to **System Settings → Privacy & Security** and press **Open Anyway**.) Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
 3. Type your name.
 4. Pick a brain. That's what the app calls a model provider, because "model provider" puts people to sleep.
 5. Paste your key. Say hi.

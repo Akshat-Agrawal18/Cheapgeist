@@ -1,7 +1,7 @@
 {
   "name": "cheapgeist",
   "productName": "Cheapgeist",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "The AI app that haunts your computer instead of your credit card. Private, free, works with any API key.",
   "main": "dist/main.cjs",
   "private": true,
@@ -57,7 +57,7 @@
     "electronLanguages": [
       "en-US"
     ],
-    "compression": "normal",
+    "compression": "maximum",
     "win": {
       "icon": "build/icon.png",
       "target": [
@@ -69,15 +69,18 @@
       "oneClick": true,
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Cheapgeist-Setup-${version}.exe",
+      "artifactName": "Cheapgeist-Setup.exe",
       "shortcutName": "Cheapgeist"
     },
     "linux": {
       "target": [
-        "dir"
+        "deb"
       ],
       "icon": "build/icon.png",
-      "category": "Office"
+      "category": "Office",
+      "maintainer": "Akshat Agrawal <234924900+Akshat-Agrawal18@users.noreply.github.com>",
+      "artifactName": "Cheapgeist-linux.deb",
+      "synopsis": "A free, private desktop AI app that works with your own key"
     },
     "electronFuses": {
       "runAsNode": true,
@@ -85,6 +88,30 @@
       "onlyLoadAppFromAsar": true,
       "enableCookieEncryption": true
     },
-    "npmRebuild": false
-  }
+    "npmRebuild": false,
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Cheapgeist-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Cheapgeist uses the microphone only while you record a message."
+      }
+    },
+    "dmg": {
+      "format": "ULMO"
+    }
+  },
+  "homepage": "https://github.com/Akshat-Agrawal18/Cheapgeist"
 }
