@@ -5,7 +5,13 @@ import { ListToolsRequestSchema, CallToolRequestSchema, ListPromptsRequestSchema
 const body = async (q) => { let s = ''; for await (const c of q) s += c; return s; }; const up = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 const REACT = `export default function App(){const [n,setN]=React.useState(0);return <main className="min-h-screen grid place-items-center bg-[#F7F6F2]"><div className="text-center"><h1 className="text-3xl font-semibold text-[#2D4C45]">Leaf counter</h1><p className="my-4 text-lg">You picked {n} leaves</p><button className="rounded-xl bg-[#2D4C45] text-white px-6 py-3" onClick={()=>setN(n+1)}>Pick a leaf</button></div></main>}`;
 export async function llm() {
-  const seen = []; const s = http.createServer(async (q, r) => {
+  const seen = []; let challenge = ''; const s = http.createServer(async (q, r) => {
+    // A pretend OpenRouter: its sign-in page sends the person straight back, and the code buys a key.
+    const at = new URL(q.url, 'http://127.0.0.1'); const json = (status, v) => { r.writeHead(status, { 'content-type': 'application/json' }); r.end(JSON.stringify(v)); };
+    if (at.pathname === '/auth') { challenge = at.searchParams.get('code_challenge'); const back = new URL(at.searchParams.get('callback_url')); back.searchParams.set('code', 'mock-code'); back.searchParams.set('state', at.searchParams.get('state')); r.writeHead(302, { location: back.href }); return r.end(); }
+    if (at.pathname === '/api/v1/auth/keys') { const j = JSON.parse(await body(q)); const ok = j.code === 'mock-code' && createHash('sha256').update(j.code_verifier).digest('base64url') === challenge; return json(ok ? 200 : 403, ok ? { key: 'good-key-123456' } : {}); }
+    if (at.pathname === '/api/v1/key') return json(200, { data: {} });
+    if (at.pathname === '/api/v1/models') return json(200, { data: [{ id: 'calm-large', name: 'Calm large' }, { id: 'openrouter/free', name: 'Free models' }] });
     if (q.url.endsWith('/models')) { if (q.headers.authorization !== 'Bearer good-key-123456') { r.writeHead(401, { 'content-type': 'application/json' }); return r.end('{"error":{"message":"Incorrect API key provided"}}'); } r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ data: [{ id: 'calm-large' }, { id: 'calm-mini' }] })); }
     const b = JSON.parse(await body(q)); seen.push(b); r.writeHead(200, { 'content-type': 'text/event-stream' }); let gone = false; r.on('close', () => { gone = true; });
     const out = (delta, finish = null, extra = {}) => r.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }], ...extra })}\n\n`); const end = (f = 'stop') => { out({}, f); r.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 1200, completion_tokens: 80 } })}\n\ndata: [DONE]\n\n`); r.end(); };

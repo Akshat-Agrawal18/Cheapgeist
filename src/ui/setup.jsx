@@ -1,21 +1,29 @@
-import { useEffect, useRef, useState } from 'react'; import { ArrowLeft, ArrowRight, ClipboardPaste, ExternalLink, Eye, EyeOff, Check, Download, KeyRound, LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react'; import { ArrowLeft, ArrowRight, ClipboardPaste, ExternalLink, Eye, EyeOff, Check, Download, KeyRound, LoaderCircle, LogIn, Sparkles, Laptop } from 'lucide-react';
 import { api, get, set, useS, saveSettings, guard, connected } from './state.js'; import { Logo, Btn, Icon, Price } from './bits.jsx'; import { detectProvider, providerById } from '../shared/providers.js';
 const START_MODELS = [['llama3.2:3b', 'Small', 'For most laptops. About 2 GB.'], ['qwen3:8b', 'Medium', 'For good computers. About 5 GB.'], ['gpt-oss:20b', 'Large', 'For strong computers. About 14 GB.']];
+const GROUPS = [['Free to use', (p) => p.free], ['Pay as you use', (p) => p.paid], ['Other', (p) => !p.free && !p.paid]];
 export const Mono = ({ name }) => <span className="mono" aria-hidden="true">{name[0]}</span>;
 
 export function ProviderCards({ onPick, onKey }) {
   const providers = useS((s) => s.providers); const [err, setErr] = useState('');
   const paste = async () => { const t = await api.clipboard(); const id = detectProvider(t); if (id) onKey(id, t); else setErr(t.trim() ? 'I can’t tell whose key that is. Pick its name below and paste it there.' : 'Nothing is copied yet. Copy your key first, then press this again.'); };
   return <><button type="button" className="have-key" onClick={paste}><KeyRound size={20} /><span><b>I already have a key</b><small>Copy it, then press here. Cheapgeist works out the rest.</small></span><ClipboardPaste size={18} /></button>{err && <p className="soft-error" role="alert">{err}</p>}
-    <div className="cards">{providers.map((p) => <button type="button" key={p.id} className="card" onClick={() => onPick(p.id)}><Mono name={p.name} /><span><b>{p.name}</b><small>{p.blurb}</small></span>{p.connected ? <span className="done"><Check size={14} /> Ready</span> : <Price>{p.badge}</Price>}</button>)}</div></>;
+    {GROUPS.map(([title, fits]) => <section key={title} className="group"><h2>{title}</h2><div className="cards">{providers.filter(fits).map((p) => <button type="button" key={p.id} className="card" onClick={() => onPick(p.id)}><Mono name={p.name} /><span><b>{p.name}</b><small>{p.blurb}</small></span>{p.connected ? <span className="done"><Check size={14} /> Ready</span> : <Price>{p.badge}</Price>}</button>)}</div></section>)}</>;
 }
-
 export function Connect({ id, first = '', back, done }) {
   const p = useS((s) => s.providers.find((x) => x.id === id)); const [key, setKey] = useState(first); const [base, setBase] = useState(p.custom ? (p.connected ? p.base : '') : ''); const [show, setShow] = useState(false); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const go = async (k = key) => { setBusy(true); setErr(''); try { const r = await api.connect(id, { key: k, base }); set({ providers: r.providers, settings: r.settings }); done(id, r); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   useEffect(() => { if (first) go(first); }, []);
   const paste = async () => { const t = await api.clipboard(); if (!t.trim()) return setErr('Nothing is copied yet. Go back to the website and press Copy.'); const who = detectProvider(t); if (who && who !== id && !p.custom) return setErr(`That looks like a ${providerById(who).name} key. This page needs one from ${p.name}.`); setKey(t.trim()); go(t); };
+  const [waiting, setWaiting] = useState(false); const open = useRef(false); // is a sign-in waiting in the browser?
+  useEffect(() => () => { if (open.current) api.cancelProviderSignIn(); }, []);
+  const signIn = async () => { setErr(''); setWaiting(true); open.current = true; try { const r = await api.signInProvider(id); open.current = false; if (r) { set({ providers: r.providers, settings: r.settings }); return done(id, r); } } catch (e) { open.current = false; setErr(e.message); } setWaiting(false); };
   if (p.local) return <Local p={p} back={back} done={() => go()} busy={busy} err={err} />;
+  if (p.signIn) return <div className="connect"><button type="button" className="back" onClick={back}><ArrowLeft size={16} /> Back</button><Mono name={p.name} /><h1>Sign in to {p.name}</h1><p className="lead">{p.name} is a service that lets you use many AI models with one account. Some of them are free.</p>
+    <ol className="steps"><li className="now"><span className="num">1</span><div><b>Press this</b><Btn kind="primary big" icon={waiting ? LoaderCircle : LogIn} className={waiting ? 'spin' : ''} disabled={waiting || busy} onClick={signIn}>{waiting ? 'Waiting for your browser…' : `Sign in with ${p.name}`}</Btn>{waiting && <Btn onClick={() => api.cancelProviderSignIn()}>Cancel</Btn>}</div></li>
+      <li className={waiting ? 'now' : ''}><span className="num">2</span><div><b>In your browser</b><ul><li>Sign in, or make a free account.</li><li>Press the button that lets the app use it. The page calls it “localhost”, which is Cheapgeist on your computer.</li></ul></div></li>
+      <li><span className="num">3</span><div><b>Come back here</b><small>It connects by itself.</small></div></li></ol>
+    {err && <p className="soft-error" role="alert">{err}</p>}<p className="fine">{p.note}</p><details className="more" open={!!first}><summary>I already have an {p.name} key</summary><KeyBox {...{ paste, busy, key_: key, setKey, show, setShow, go, p }} /></details></div>;
   return <div className="connect"><button type="button" className="back" onClick={back}><ArrowLeft size={16} /> Back</button><Mono name={p.name} /><h1>{p.custom ? 'Use another address' : `Connect ${p.name}`}</h1><p className="lead">A key is like a secret password that lets Cheapgeist talk to {p.custom ? 'the service' : p.name}. {p.custom ? '' : 'It takes about two minutes.'}</p>
     {!p.custom && <ol className="steps"><li className={step > 0 ? 'ok' : 'now'}><span className="num">{step > 0 ? <Check size={16} /> : 1}</span><div><b>Open the {p.site} website</b><Btn kind={step ? '' : 'primary'} icon={ExternalLink} onClick={() => { api.openLink(p.keyUrl); setStep(1); }}>{step ? 'Open it again' : 'Open website'}</Btn></div></li>
       <li className={step === 1 ? 'now' : ''}><span className="num">2</span><div><b>On that page</b><ul>{p.steps.map((s, i) => <li key={i}>{s}</li>)}</ul>{p.note && <small>{p.note}</small>}</div></li>
@@ -37,12 +45,16 @@ function Local({ p, back, done, busy, err }) {
 }
 
 export function Welcome() {
-  const [step, setStep] = useState('hello'); const [name, setName] = useState(get().settings.name || ''); const [pick, setPick] = useState(null); const ready = useS((s) => connected(s).length); const h = useRef(); useEffect(() => { h.current?.scrollTo(0, 0); }, [step]);
-  const finish = () => guard(saveSettings({ onboarded: true, name: name.trim() }));
-  return <main className="welcome" ref={h}><div className="drag" /><div className="dots" aria-hidden="true">{['hello', 'pick', 'key', 'done'].map((x) => <i key={x} className={x === step ? 'on' : ''} />)}</div>
-    {step === 'hello' && <form className="screen" onSubmit={(e) => { e.preventDefault(); setStep('pick'); }}><Logo size={64} /><h1>Hello! I’m Cheapgeist.</h1><p className="lead">I can answer questions, help you write, and make things with you.</p><label className="name">What should I call you?<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={60} /></label><Btn kind="primary big" type="submit">Next <ArrowRight size={18} /></Btn></form>}
-    {step === 'pick' && <div className="screen wide"><h1>Pick a brain</h1><p className="lead">Cheapgeist needs one to think with. You can add more later. Not sure? Choose the first one.</p><ProviderCards onPick={(id) => { setPick({ id }); setStep('key'); }} onKey={(id, k) => { setPick({ id, k }); setStep('key'); }} />{ready > 0 && <Btn kind="primary big" onClick={() => setStep('done')}>Next</Btn>}<button type="button" className="quiet" onClick={finish}>Look around first</button></div>}
-    {step === 'key' && <div className="screen wide"><Connect key={pick.id} id={pick.id} first={pick.k} back={() => setStep('pick')} done={() => setStep('done')} /></div>}
-    {step === 'done' && <div className="screen"><span className="big-check"><Check size={40} /></span><h1>It works{name.trim() ? `, ${name.trim()}` : ''}!</h1><p className="lead">That was the hard part. Everything you do here stays on your computer.</p><Btn kind="primary big" autoFocus onClick={finish}>Start chatting</Btn></div>}
+  const [step, setStep] = useState('start'); const [name, setName] = useState(get().settings.name || ''); const [pick, setPick] = useState(null); const [all, setAll] = useState(false); const ready = useS((s) => connected(s).length); const h = useRef(); useEffect(() => { h.current?.scrollTo(0, 0); }, [step]);
+  const finish = () => guard(saveSettings({ onboarded: true, name: name.trim() })); const choose = (id, k) => { setPick({ id, k }); setStep('key'); };
+  return <main className="welcome" ref={h}><div className="drag" /><div className="dots" aria-hidden="true">{['start', 'key', 'done'].map((x) => <i key={x} className={x === step ? 'on' : ''} />)}</div>
+    {step === 'start' && <div className="screen wide"><Logo size={64} /><h1>Hello! I’m Cheapgeist.</h1><p className="lead">I answer questions, help you write and make things with you. First, pick how I should think. You can change this any time.</p>
+      <div className="ways"><button type="button" className="way main" onClick={() => choose('openrouter')}><Sparkles size={22} /><span><b>Start free</b><small>Sign in once with OpenRouter. No card, and nothing to copy.</small></span><ArrowRight size={18} /></button>
+        <button type="button" className="way" onClick={() => choose('ollama')}><Laptop size={22} /><span><b>Keep everything on this computer</b><small>Free and private. Needs a helper app and a download of about 2 GB.</small></span><ArrowRight size={18} /></button></div>
+      <button type="button" className="quiet" aria-expanded={all} onClick={() => setAll(!all)}>Use Claude, OpenAI, another company, or a key you have</button>
+      {all && <ProviderCards onPick={choose} onKey={choose} />}
+      {ready > 0 && <Btn kind="primary big" onClick={() => setStep('done')}>Next</Btn>}<button type="button" className="quiet" onClick={finish}>Look around first</button></div>}
+    {step === 'key' && <div className="screen wide"><Connect key={pick.id} id={pick.id} first={pick.k} back={() => setStep('start')} done={() => setStep('done')} /></div>}
+    {step === 'done' && <form className="screen" onSubmit={(e) => { e.preventDefault(); finish(); }}><span className="big-check"><Check size={40} /></span><h1>It works!</h1><p className="lead">Your chats are saved on this computer. What you ask goes to the brain you picked, so it can answer.</p><label className="name">What should I call you? <small>You can skip this.</small><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={60} /></label><Btn kind="primary big" type="submit">Start chatting <ArrowRight size={18} /></Btn></form>}
   </main>;
 }

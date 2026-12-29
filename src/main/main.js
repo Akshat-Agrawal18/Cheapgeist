@@ -3,7 +3,7 @@ import path from 'node:path'; import fs from 'node:fs'; import { randomBytes } f
 import { createStore, uid, thread, plain, parseSkill } from './store.js'; import { createExtractor, MIME, ext } from './extract.js'; import { createWeb } from './web.js'; import { createConnectors } from './mcp.js';
 import { builtinTools } from './tools.js'; import { createEngine, friendlyError } from './engine.js'; import { listModels } from './adapters.js'; import { createScheduler, nextRun } from './schedule.js';
 import { createBrowser, browserTools } from './browser.js'; import { createScreen, screenTools } from './screen.js'; import { createPlugins } from './plugins.js'; import HANDS from './hands.ps1'; import SHELF from '../shared/plugins.json';
-import { countUser } from './count.js'; import { createRuntime } from './runtime.js'; import { createUpdates, releasePage, RELEASES } from './updates.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
+import { countUser } from './count.js'; import { createRuntime } from './runtime.js'; import { createUpdates, releasePage, RELEASES } from './updates.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK, openRouterKey } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
 import { createTasks, createSidekick } from './sidekick.js'; import { createRemote, addresses, pairLink, newKey } from './remote.js'; import qrcode from 'qrcode-generator';
 import { localHost, inBackup, runLine } from './safety.js'; import { PROVIDERS, providerById, pickDefault, isChatModel, cleanKey } from '../shared/providers.js'; import { ANTHROPIC_PRICES } from './prices.js';
 
@@ -130,6 +130,13 @@ const api = {
     if (k || moved) store.setSecret(`provider:${id}`, k); store.setProvider(id, { base: b === p.base ? undefined : b, models, at: Date.now() });
     const s = store.settings(); const def = pickDefault(p, models); if (def && (!s.provider || !store.providers()[s.provider])) store.setSettings({ provider: id, model: def, ...(p.local ? { effort: 'low' } : {}) }); return { providers: providerView(), settings: store.settings(), model: def };
   },
+  async signInProvider(id) { // the person pressed “Sign in”: their browser opens, and the key comes back here by itself
+    if (!providerById(id)?.signIn) throw new Error('Unknown provider'); joining?.abort(); const ac = (joining = new AbortController());
+    const test = testMode && process.env.GEIST_OPENROUTER_URL; const base = test ? `${test}/api/v1` : providerById(id).base;
+    let key; try { key = await openRouterKey(openLink, ac.signal, { site: test || undefined, api: base }); } catch (e) { if (ac.signal.aborted) return null; throw e; }
+    if (ac.signal.aborted) return null; const r = await api.connect(id, { key, base }); showMain(); return r;
+  },
+  cancelProviderSignIn: () => { joining?.abort(); },
   useProvider(id) { const c = store.providers()[id]; const m = pickDefault(providerById(id), c.models); return store.setSettings({ provider: id, model: m }); },
   disconnect(id) { store.setSecret(`provider:${id}`, ''); store.setProvider(id, null); if (store.settings().provider === id) { const n = Object.keys(store.providers())[0]; store.setSettings(n ? { provider: n, model: pickDefault(providerById(n), store.providers()[n].models) } : { provider: null, model: null }); } return { providers: providerView(), settings: store.settings() }; },
   async ollamaUp() { try { const r = await fetch(`${store.providers().ollama?.base || providerById('ollama').base}/api/tags`, { signal: AbortSignal.timeout(1500) }); return { up: r.ok, models: ((await r.json()).models || []).map((m) => m.name) }; } catch { return { up: false, models: [] }; } },
@@ -206,6 +213,7 @@ const api = {
   quickSend: (text) => { const c = store.newChat({}); engine.addUser(c, { text }); launch(c); quick?.hide(); showMain(); send(null, { type: 'open', chat: c.id }); }, quickHide: () => quick?.hide(),
 };
 const waiting = new Map(); // extensions opened but not added yet
+let joining = null; // a model provider's sign-in that is waiting in the browser
 async function mayRun(name, line) { if (line.length > 2000) throw new Error('This asks to run a command too long to show you in full, so it was not added.'); if (testMode && process.env.GEIST_TEST_YES) return true; const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Cancel', 'Add it'], defaultId: 0, cancelId: 0, title: 'Cheapgeist', message: `Let “${name}” run on this computer?`, detail: `It starts this program whenever Cheapgeist is open:\n\n${line}\n\nOnly add connectors from people you trust.` }); return r.response === 1; }
 const allowedFolders = new Set(); if (testMode && process.env.GEIST_TEST_FOLDER) allowedFolders.add(process.env.GEIST_TEST_FOLDER);
 const madePath = (chat, made) => { if (!/^\w+$/.test(made.id) || !/^[\w-]+$/.test(chat)) throw new Error('Bad file'); return store.path('made', chat, `${made.id}-${path.basename(made.name)}`); };

@@ -23,6 +23,9 @@ const tokens = (s) => Math.ceil((s?.length || 0) / 3.6);
 export function friendlyError(e, p) {
   const who = p?.name === 'On this computer' ? 'Ollama' : p?.name || 'The provider'; const m = e?.message || String(e);
   if (e instanceof ApiError) {
+    // Two things a new, free OpenRouter account runs into. Say what to do, not what the server said.
+    if (/free-models-per-day/i.test(m)) return { title: 'That is today’s free messages used up', text: 'Come back tomorrow, or add another brain.', action: 'brain', detail: m };
+    if (p?.id === 'openrouter' && /data policy|guardrail restrictions/i.test(m)) return { title: 'OpenRouter needs your OK for free models', text: 'On its privacy page, allow free models, then try again. Free models may save what you type and learn from it.', action: 'privacy', detail: m };
     if (e.status === 401 || (e.status === 403 && /key|auth|permission/i.test(m)) || /api key not valid|invalid api key/i.test(m)) return { title: `${who} did not accept your key`, text: 'It may have been deleted or copied without its last letters. Paste a fresh one and try again.', action: 'key', detail: m };
     if (e.status === 429 && (!/quota|credit|billing|insufficient|balance/i.test(m) || /generativelanguage|ai\.google|RESOURCE_EXHAUSTED|retry in/i.test(m))) return { title: `${who} asks you to slow down`, text: 'You reached a limit on your account. Wait a minute and try again, or pick another model.', action: 'retry', detail: m };
     if (e.status === 402 || /credit|billing|insufficient|balance/i.test(m)) return { title: `Your ${who} account needs credit`, text: 'Add a little credit on their website, or switch to a free provider.', action: 'credit', detail: m };
@@ -104,7 +107,7 @@ export function createEngine({ store, tools, emit, price, trash, notify }) {
   async function title(chat, c, model) {
     const ms = thread(chat); if (chat.title || ms.length < 2) return; const first = ms[0].text || ms[0].files?.[0]?.name || 'New chat';
     chat.title = first.replace(/\s+/g, ' ').slice(0, 48); store.saveChat(chat, false); emit(chat.id, { type: 'title', title: chat.title });
-    if (c.p.kind === 'ollama') return;
+    if (c.p.kind === 'ollama' || /^openrouter\/free$|:free$/.test(model)) return; // on a free model every request counts towards the day, so keep the first words
     try { const t = await complete(c, pickSmall(c.models, model), 'You name conversations. Reply with only a title of two to five words, in the language of the conversation, without quotes or a full stop.', `Person: ${first.slice(0, 1500)}\nAssistant: ${plain(ms[1]).slice(0, 800)}`, AbortSignal.timeout(20000)); const clean = t.split('\n')[0].replace(/^["'“*#\s]+|["'”*.\s]+$/g, '').slice(0, 60); if (clean && store.chat(chat.id) && !chat.renamed) { chat.title = clean; store.saveChat(chat, false); emit(chat.id, { type: 'title', title: clean }); } } catch {}
   }
 

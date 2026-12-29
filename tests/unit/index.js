@@ -4,6 +4,7 @@ import './count.test.js';
 import './documents.test.js';
 import './engine.test.js';
 import './hands.test.js';
+import './openrouter.test.js';
 import './plugins.test.js';
 import './providers.test.js';
 import './remote.test.js';
