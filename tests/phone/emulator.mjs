@@ -33,6 +33,7 @@ const step = async (name, f) => { try { await f(); results.push(`ok ${name}`); c
 const send = async (text) => { await page.getByLabel('Message').fill(text); await page.getByRole('button', { name: 'Send', exact: true }).click(); };
 const fresh = async () => { await page.evaluate(() => window.cheapgeistBack && document.querySelector('.panel') && window.cheapgeistBack()); await page.getByRole('button', { name: 'New chat' }).first().click(); await page.getByText('Ask me anything').first().waitFor({ state: 'attached' }).catch(() => {}); };
 
+await sh('logcat -c');
 await step('installs and opens on the linking screen', async () => { await launch(); await attach(); await page.getByText('Link your computer').waitFor(); });
 await step('a pairing link asks before linking', async () => { await sh(`am start -W -n ${PKG}/.MainActivity -a android.intent.action.VIEW -d 'cheapgeist://pair?u=http://10.0.2.2:${port}&k=${key}'`); await sleep(2500); await shot('dialog'); assert.match(await tapId('android:id/button1'), /Link to this computer\?/); await attach(); });
 const version = async () => { console.log('::notice title=WebView::' + await page.evaluate(() => navigator.userAgent)); };
