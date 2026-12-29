@@ -4,6 +4,7 @@ import { createStore, uid, thread, plain, parseSkill } from './store.js'; import
 import { builtinTools } from './tools.js'; import { createEngine, friendlyError } from './engine.js'; import { listModels } from './adapters.js'; import { createScheduler, nextRun } from './schedule.js';
 import { createBrowser, browserTools } from './browser.js'; import { createScreen, screenTools } from './screen.js'; import { createPlugins } from './plugins.js'; import HANDS from './hands.ps1'; import SHELF from '../shared/plugins.json';
 import { countUser } from './count.js'; import { createRuntime } from './runtime.js'; import { createUpdates, releasePage, RELEASES } from './updates.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
+import { createTasks, createSidekick } from './sidekick.js'; import { createRemote, addresses, pairLink, newKey } from './remote.js'; import qrcode from 'qrcode-generator';
 import { localHost, inBackup, runLine } from './safety.js'; import { PROVIDERS, providerById, pickDefault, isChatModel, cleanKey } from '../shared/providers.js'; import { ANTHROPIC_PRICES } from './prices.js';
 
 if (process.env.GEIST_DATA) app.setPath('userData', process.env.GEIST_DATA);
@@ -18,14 +19,22 @@ const APP_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe
 const ART_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' artifact: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net blob:; style-src 'unsafe-inline' artifact: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src data: blob:; media-src data: blob:; worker-src blob:; connect-src data: blob:; form-action 'none'; base-uri 'none'";
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png', map: 'application/json' };
 const pages = new Map(); // artifact pages waiting to be shown, by unguessable token
-let win, quick, tray, quitting = false, store, engine, mcp, extract, web, scheduler, browser, hands, plugins, updates, keepAwake = null, prices = {};
+let win, quick, tray, quitting = false, store, engine, mcp, extract, web, scheduler, browser, hands, plugins, updates, tasks, sidekick, remote, keepAwake = null, phoneAwake = null, prices = {};
 const testMode = !!process.env.GEIST_DATA;
 
 function serve(root, rel, headers) { const f = path.normalize(path.join(root, rel)); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) return new Response('Not found', { status: 404 }); return new Response(fs.readFileSync(f), { headers: { 'content-type': TYPES[ext(f)] || 'application/octet-stream', 'x-content-type-options': 'nosniff', ...headers } }); }
-const send = (chat, e) => { for (const w of [win, quick, ...(browser?.windows() || [])]) if (w && !w.isDestroyed()) w.webContents.send('ev', chat, e); };
+const send = (chat, e) => { remote?.emit(chat, e); for (const w of [win, quick, ...(browser?.windows() || [])]) if (w && !w.isDestroyed()) w.webContents.send('ev', chat, e); };
 
-let util; // a hidden page of our own that turns PDFs into text
-async function pdfToText(buf) { if (!util || util.isDestroyed()) { util = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } }); await util.loadURL('app://cheapgeist/util.html'); } return util.webContents.executeJavaScript(`pdfText(${JSON.stringify(buf.toString('base64'))})`); }
+let util; // the page that turns PDFs into text
+// A hidden window reads PDFs. It is closed again after a quiet minute, so it doesn't hold memory for the rest of the day.
+let pdfRest = null, pdfBusy = 0;
+async function pdfToText(buf) {
+  clearTimeout(pdfRest); pdfBusy++;
+  try {
+    if (!util || util.isDestroyed()) { util = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } }); util.ready = util.loadURL('app://cheapgeist/util.html'); }
+    await util.ready.catch((e) => { util?.destroy(); util = null; throw e; }); return await util.webContents.executeJavaScript(`pdfText(${JSON.stringify(buf.toString('base64'))})`);
+  } finally { if (!--pdfBusy) pdfRest = setTimeout(() => { util?.destroy(); util = null; }, 60e3); }
+}
 async function toPdf(html) { const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } }); const token = putPage(html, 'default-src \'none\'; style-src \'unsafe-inline\'; img-src data:'); try { await w.loadURL(`artifact://page/${token}`); return await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { top: 0.8, bottom: 0.8, left: 0.8, right: 0.8 } }); } finally { w.destroy(); pages.delete(token); } }
 async function runJs(code, files) {
   const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, partition: 'js-runner', disableDialogs: true } }); const token = putPage('<!doctype html>', "default-src 'none'; script-src 'unsafe-eval' 'unsafe-inline' blob:; worker-src blob:"); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -60,7 +69,7 @@ function createWindow(show = true) {
   let b = {}; try { b = JSON.parse(fs.readFileSync(store.path('window.json'), 'utf8')); const d = screen.getDisplayMatching(b).workArea; if (b.x > d.x + d.width - 80 || b.y > d.y + d.height - 80) b = {}; } catch {}
   win = new BrowserWindow({ width: 1240, height: 820, ...b, minWidth: 420, minHeight: 520, show: false, backgroundColor: bg(), title: 'Cheapgeist', icon: path.join(DIST, 'icon.png'), titleBarStyle: 'hidden', ...(process.platform === 'darwin' ? {} : { titleBarOverlay: overlay() }), webPreferences: prefs });
   guard(win); win.loadURL('app://cheapgeist/index.html'); if (show) { const w = win; const t = setTimeout(() => { if (!w.isDestroyed()) w.show(); }, 5000); w.once('ready-to-show', () => { clearTimeout(t); w.show(); }); } // some graphics drivers never say they are ready
-  win.on('close', (e) => { try { fs.writeFileSync(store.path('window.json'), JSON.stringify(win.getNormalBounds())); } catch {} if (!quitting && store.settings().tray && tray) { e.preventDefault(); win.hide(); } });
+  win.on('close', (e) => { try { fs.writeFileSync(store.path('window.json'), JSON.stringify(win.getNormalBounds())); } catch {} if (!quitting && (store.settings().tray || store.settings().phone) && tray) { e.preventDefault(); win.hide(); } });
   win.webContents.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit') win.reload(); });
 }
 const showMain = () => { if (!win || win.isDestroyed()) createWindow(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } };
@@ -72,10 +81,19 @@ let quickNow = null;
 function applySettings(s) {
   nativeTheme.themeSource = s.theme; if (!s.screen) hands?.finish(hands.active()); if (win && !win.isDestroyed()) { win.setBackgroundColor(bg()); if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay()); }
   if (quickNow) globalShortcut.unregister(quickNow); quickNow = s.quickKey; let ok = true; if (s.quickKey) { try { ok = globalShortcut.register(s.quickKey, showQuick); } catch { ok = false; } }
-  if (s.tray && !tray) { tray = new Tray(nativeImage.createFromPath(path.join(DIST, 'icon.png')).resize({ width: 18, height: 18 })); tray.setToolTip('Cheapgeist'); tray.on('click', showMain); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Cheapgeist', click: showMain }, { label: 'Quick question', click: showQuick }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }])); } else if (!s.tray && tray) { tray.destroy(); tray = null; }
+  if (s.phone) { if (!store.getSecret('phone:key')) store.setSecret('phone:key', newKey()); remote?.start({ wifi: s.phoneWifi }); } else remote?.stop();
+  const hold = s.phone && s.phoneAwake; if (hold && phoneAwake === null) phoneAwake = powerSaveBlocker.start('prevent-app-suspension'); else if (!hold && phoneAwake !== null) { powerSaveBlocker.stop(phoneAwake); phoneAwake = null; }
+  if ((s.tray || s.phone) && !tray) { tray = new Tray(nativeImage.createFromPath(path.join(DIST, 'icon.png')).resize({ width: 18, height: 18 })); tray.setToolTip('Cheapgeist'); tray.on('click', showMain); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Cheapgeist', click: showMain }, { label: 'Quick question', click: showQuick }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }])); } else if (!s.tray && !s.phone && tray) { tray.destroy(); tray = null; }
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] }); return ok;
 }
-function notify(chat, kind, text) { if (kind === 'ask' && hands?.active() === chat.id) showMain(); if (kind === 'ask' || (win && !win.isDestroyed() && !win.isFocused()) || !win?.isVisible()) { if (win?.isFocused() || !Notification.isSupported() || chat.private) return; const n = new Notification({ title: kind === 'ask' ? 'Cheapgeist has a question' : chat.title || 'Your answer is ready', body: text || '' }); n.on('click', () => { showMain(); send(null, { type: 'open', chat: chat.id }); }); n.show(); } }
+function popup(chat, title, body) { if (win?.isFocused() || !Notification.isSupported()) return; const n = new Notification({ title, body: body || '' }); n.on('click', () => { showMain(); send(null, { type: 'open', chat }); }); n.show(); }
+function notify(chat, kind, text) {
+  if (kind === 'ask' && hands?.active() === chat.id) showMain(); if (chat.private || chat.quiet) return; const title = kind === 'ask' ? 'Cheapgeist has a question' : chat.title || 'Your answer is ready';
+  if (kind === 'ask' || chat.schedule || chat.fromPhone) remote?.notice(title, text, chat.id);
+  if (kind === 'ask' || (win && !win.isDestroyed() && !win.isFocused()) || !win?.isVisible()) popup(chat.id, title, text);
+}
+// Sidekick's own news: background tasks, briefs and check-ins.
+const tell = (kind, title, text, chat) => { remote?.notice(title, text, chat); popup(chat, title, text); };
 
 /* ---------- prices ---------- */
 const price = (provider, model) => { if (provider === 'ollama') return { in: 0, out: 0 }; const m = (store.providers()[provider]?.models || []).find((x) => x.id === model); if (m?.price && m.price.in >= 0) return m.price; if (provider === 'anthropic') return ANTHROPIC_PRICES[model.replace(/-\d{8}$/, '')] || null; const ns = { google: 'google', openai: 'openai', mistral: 'mistralai', deepseek: 'deepseek', xai: 'x-ai' }[provider]; return ns ? prices[`${ns}/${model}`] || null : null; };
@@ -92,11 +110,11 @@ const providerView = () => PROVIDERS.map(({ match, prefer, ...p }) => { const c 
 const launch = (chat, o) => { engine.run(chat, o).catch((e) => send(chat.id, { type: 'failed', text: e.message })); awake(); };
 function awake() { const on = engine.running().length > 0; if (on && keepAwake === null) keepAwake = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && keepAwake !== null) { powerSaveBlocker.stop(keepAwake); keepAwake = null; } }
 async function takeFile(owner, name, buf) { if (buf.length > 100e6) throw new Error(`${name} is over 100 MB.`); const e = ext(name); if (MIME[e]?.startsWith('image/') && buf.length > 20e6) throw new Error('This picture is over 20 MB.'); const { mime, text } = await extract(name, buf); return store.putFile(owner, name, mime, buf, text); }
-const boot = () => ({ settings: store.settings(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), update: updates.known(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable(), canCount: !testMode && process.env.DO_NOT_TRACK !== '1' });
+const boot = () => ({ settings: store.settings(), tasks: tasks.list(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), update: updates.known(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable(), canCount: !testMode && process.env.DO_NOT_TRACK !== '1' });
 const count = () => { if (!testMode) countUser({ store }).catch(() => {}); };
 
 const api = {
-  boot, setSettings: (v) => { const s = store.setSettings(v); const quickOk = applySettings(s); if ('updateCheck' in v || 'onboarded' in v) { tellUpdate(updates.known()); lookForUpdate(); } if (v.countMe) count(); return { ...s, quickOk }; },
+  boot, setSettings: (v) => { const before = store.settings().sidekick; const s = store.setSettings(v); if (v.sidekick) sidekick.changed(before, s.sidekick); const quickOk = applySettings(s); if ('updateCheck' in v || 'onboarded' in v) { tellUpdate(updates.known()); lookForUpdate(); } if (v.countMe) count(); return { ...s, quickOk }; },
   async checkUpdate() { const r = await updates.check(); tellUpdate(r.newer ? { version: r.latest } : null); return r; },
   openUpdate: () => { const v = updates.latest(); openLink(v ? releasePage(v) : RELEASES); },
   openLink, clipboard: () => clipboard.readText().slice(0, 500), copy: (t) => clipboard.writeText(String(t)),
@@ -126,7 +144,18 @@ const api = {
   resume: (id) => { const c = need(id); launch(c, { resume: c.leaf }); },
   pickBranch: (id, msgId) => { const c = need(id); let cur = msgId; for (;;) { const kids = Object.values(c.messages).filter((m) => m.parent === cur).sort((a, b) => b.ts - a.ts); if (!kids.length) break; cur = kids[0].id; } c.leaf = cur; store.saveChat(c, false); return view(c); },
   rate: (id, msgId, v) => { const c = need(id); c.messages[msgId].rating = v; store.saveChat(c, false); },
-  stop: (id) => engine.stop(id), answer: (askId, v) => engine.answer(askId, v), undo: (id, msgId) => engine.undo(need(id), msgId),
+  stop: (id) => engine.stop(id), answer: (askId, v) => engine.answer(askId, v), undo: (id, msgId) => engine.undo(need(id), msgId), nudge: (id, text) => engine.nudge(id, text),
+  // sidekick and the task list
+  sidekick: () => sidekick.chat().id, tasks: () => tasks.list(), addTask: ({ title, about, due } = {}) => tasks.add({ title, about, due }), setTask: (id, { state, title, note, due } = {}) => tasks.set(id, { state, title, note, due }),
+  removeTask: (id) => { const t = tasks.get(id); if (t?.chat) engine.stop(t.chat); tasks.remove(id); }, startTask: (id) => sidekick.start(null, { id }),
+  recentFolders: () => [...new Set([...store.schedules().map((s) => s.folder), ...store.index().slice(0, 150).map((m) => store.chat(m.id)?.folder)].filter(Boolean))].filter((f) => fs.existsSync(f)).slice(0, 8),
+  // the phone link
+  phone() {
+    const s = store.settings(); const list = s.phone ? addresses({ wifi: s.phoneWifi }) : []; const link = s.phone && list[0] && remote.on ? pairLink(list[0].ip, remote.port(), store.getSecret('phone:key')) : null;
+    let qr = null; if (link) { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 12, scalable: true }); }
+    return { on: remote.on, error: remote.error, addresses: list, link, qr };
+  },
+  phoneForget() { remote.forget(); return api.phone(); },
   search: (q) => store.search(q),
   // files
   addFile: (owner, name, bytes) => takeFile(owner, name, Buffer.from(bytes)), fileText: (f) => store.fileText(f).slice(0, 200000), fileData: (f) => `data:${f.mime};base64,${store.fileBytes(f).toString('base64')}`,
@@ -172,7 +201,7 @@ const api = {
   // your data
   exportChat: async (id) => { const c = need(id); return api.saveText(`${c.title || 'chat'}.md`, `# ${c.title}\n\n${thread(c).map((m) => `**${m.role === 'user' ? 'You' : 'Assistant'}**\n\n${plain(m)}`).join('\n\n---\n\n')}\n`); },
   async exportAll() { const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), `Cheapgeist backup ${new Date().toISOString().slice(0, 10)}.zip`) }); if (r.canceled) return null; const z = new JSZip(); const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name), n = rel ? `${rel}/${e.name}` : e.name; if (e.isDirectory()) walk(f, n); else if (inBackup(n)) z.file(n, fs.readFileSync(f)); } }; walk(store.root, ''); fs.writeFileSync(r.filePath, await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })); return r.filePath; },
-  async importAll() { const r = await dialog.showOpenDialog(win, { filters: [{ name: 'Cheapgeist backup', extensions: ['zip'] }], properties: ['openFile'] }); if (r.canceled) return 0; const z = await JSZip.loadAsync(fs.readFileSync(r.filePaths[0])); let n = 0; for (const [k, f] of Object.entries(z.files)) { if (f.dir || !/^(chats|projects|files|made|skills)\//.test(k)) continue; const t = path.resolve(store.root, k); if (!t.startsWith(store.root + path.sep) || fs.existsSync(t)) continue; const b = await f.async('nodebuffer'); if (/^chats\/[\w-]+\.json$/.test(k)) { const c = JSON.parse(b); delete c.folder; delete c.allow; delete c.undo; delete c.permission; store.saveChat(c, false); n++; } else { fs.mkdirSync(path.dirname(t), { recursive: true }); fs.writeFileSync(t, b); } } return n; },
+  async importAll() { const r = await dialog.showOpenDialog(win, { filters: [{ name: 'Cheapgeist backup', extensions: ['zip'] }], properties: ['openFile'] }); if (r.canceled) return 0; const z = await JSZip.loadAsync(fs.readFileSync(r.filePaths[0])); let n = 0; if (z.file('tasks.json')) { const have = new Set(tasks.list().map((t) => t.id)); const more = [].concat(JSON.parse(await z.file('tasks.json').async('string'))).filter((t) => t && /^\w+$/.test(t.id) && typeof t.title === 'string' && !have.has(t.id)).map((t) => ({ ...t, chat: t.chat && /^\w+$/.test(t.chat) ? t.chat : null, state: t.state === 'working' ? 'stopped' : t.state })); if (more.length) store.setTasks([...tasks.list(), ...more]); } for (const [k, f] of Object.entries(z.files)) { if (f.dir || !/^(chats|projects|files|made|skills)\//.test(k)) continue; const t = path.resolve(store.root, k); if (!t.startsWith(store.root + path.sep) || fs.existsSync(t)) continue; const b = await f.async('nodebuffer'); if (/^chats\/[\w-]+\.json$/.test(k)) { const c = JSON.parse(b); delete c.folder; delete c.allow; delete c.undo; delete c.permission; store.saveChat(c, false); n++; } else { fs.mkdirSync(path.dirname(t), { recursive: true }); fs.writeFileSync(t, b); } } return n; },
   openData: () => shell.openPath(store.root), deleteAll: () => { for (const id of engine.running()) engine.stop(id); store.wipe(); return store.index(); },
   quickSend: (text) => { const c = store.newChat({}); engine.addUser(c, { text }); launch(c); quick?.hide(); showMain(); send(null, { type: 'open', chat: c.id }); }, quickHide: () => quick?.hide(),
 };
@@ -182,7 +211,7 @@ const allowedFolders = new Set(); if (testMode && process.env.GEIST_TEST_FOLDER)
 const madePath = (chat, made) => { if (!/^\w+$/.test(made.id) || !/^[\w-]+$/.test(chat)) throw new Error('Bad file'); return store.path('made', chat, `${made.id}-${path.basename(made.name)}`); };
 function startSchedule(s) { const c = store.newChat({ title: s.title, renamed: true, folder: s.folder, provider: s.provider, model: s.model, schedule: s.id }); engine.addUser(c, { text: s.prompt }); launch(c); send(null, { type: 'chats' }); return c.id; }
 
-app.on('second-instance', showMain); app.on('activate', showMain); app.on('before-quit', () => { quitting = true; }); app.on('window-all-closed', () => { if (!tray) app.quit(); }); app.on('will-quit', () => { hands?.end(); globalShortcut.unregisterAll(); mcp?.stopAll(); });
+app.on('second-instance', showMain); app.on('activate', showMain); app.on('before-quit', () => { quitting = true; }); app.on('window-all-closed', () => { if (!tray) app.quit(); }); app.on('will-quit', () => { hands?.end(); globalShortcut.unregisterAll(); mcp?.stopAll(); remote?.stop(); });
 app.on('web-contents-created', (_, wc) => wc.on('will-attach-webview', (e) => e.preventDefault()));
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
@@ -196,10 +225,13 @@ app.whenReady().then(async () => {
   browser = createBrowser({ prefs, guard, background: bg, onEvent: (e) => send(null, e) });
   hands = createScreen({ dir: store.path('runtime'), script: HANDS, electron: { desktopCapturer, screen, globalShortcut, BrowserWindow }, onStop: (id) => engine.stop(id), hide: () => { let n = browser.minimize(); for (const w of [win, quick]) if (w && !w.isDestroyed() && w.isVisible() && !w.isMinimized()) { w === quick ? w.hide() : w.minimize(); n = true; } return n; }, back: () => { if (!quitting) showMain(); } });
   plugins = createPlugins({ store, shelf: SHELF, mayRun, connectors: { start: (c) => mcp.start(c), remove: (id) => api.deleteConnector(id) } });
-  const tools = builtinTools({ store, web, extract: (...a) => extract(...a), toPdf, runJs, mcp, hands: [...browserTools(browser), ...screenTools(hands)] }); const trash = (f) => shell.trashItem(f);
-  engine = createEngine({ store, tools, price, trash, notify, emit: (id, e) => { send(id, e); if (e.type === 'end') { awake(); browser.release(id); hands.finish(id); } } });
+  tasks = createTasks(store, () => send(null, { type: 'tasks', tasks: tasks.list() }));
+  const tools = builtinTools({ store, web, extract: (...a) => extract(...a), toPdf, runJs, mcp, tasks, startTask: (chat, a) => sidekick.start(chat, a), hands: [...browserTools(browser), ...screenTools(hands)] }); const trash = (f) => shell.trashItem(f);
+  engine = createEngine({ store, tools, price, trash, notify, emit: (id, e) => { send(id, e); sidekick.watch(id, e); if (e.type === 'end') { awake(); browser.release(id); hands.finish(id); } } });
+  sidekick = createSidekick({ store, tasks, engine, launch, emit: send, notify: tell });
+  remote = createRemote({ api, store, ui: UI, rt: FRAME, page: (t) => { const p = pages.get(t); return p && { html: p.html, csp: p.csp || ART_CSP }; }, madePath, ...(process.env.GEIST_PHONE_PORT ? { port: +process.env.GEIST_PHONE_PORT } : {}) });
   ipcMain.handle('api', async (e, method, args) => { if (!e.senderFrame?.url.startsWith('app://cheapgeist/') || e.senderFrame.parent || !Object.hasOwn(api, method)) return { error: 'Not allowed' }; try { return { value: await api[method](...args) }; } catch (x) { return { error: x.message || String(x) }; } });
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setBackgroundColor(bg()); if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay()); } send(null, { type: 'theme', dark: dark() }); });
-  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3); lookForUpdate(); count(); setInterval(lookForUpdate, 6 * 3600e3);
-  if (testMode) globalThis.cheapgeistTest = { showQuick, scheduler, store, pages, browser, hands };
+  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); sidekick.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3); lookForUpdate(); count(); setInterval(lookForUpdate, 6 * 3600e3);
+  if (testMode) globalThis.cheapgeistTest = { showQuick, scheduler, store, pages, browser, hands, sidekick, remote };
 });

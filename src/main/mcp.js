@@ -1,10 +1,7 @@
 // Connectors: Model Context Protocol servers, started here or reached at a web address.
-import { createSignIn, needsSignIn } from './oauth.js'; import { launchOf } from './extensions.js';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { createSignIn, needsSignIn, authLib } from './oauth.js'; import { launchOf } from './extensions.js';
+// Read on first use: most of the app never needs the connector library.
+let lib; const sdk = () => (lib ||= Promise.all([import('@modelcontextprotocol/sdk/client/index.js'), import('@modelcontextprotocol/sdk/client/stdio.js'), import('@modelcontextprotocol/sdk/client/streamableHttp.js'), import('@modelcontextprotocol/sdk/client/sse.js'), import('@modelcontextprotocol/sdk/types.js'), authLib()]).then((m) => Object.assign({}, ...m)));
 /** Say what went wrong in words that help. */
 function explain(e, c) {
   const t = e.message || String(e); const site = c.url && new URL(c.url).host;
@@ -19,6 +16,7 @@ export function createConnectors(store, onChange, { openLink, runtime } = {}) {
   const secret = (c) => { try { return JSON.parse(store.getSecret(`connector:${c.id}`) || '{}'); } catch { return {}; } }; const signIn = createSignIn(store, openLink);
   const all = async (f, key) => { const out = []; let cursor, n = 0; do { const r = await f(cursor ? { cursor } : {}); out.push(...(r[key] || [])); cursor = r.nextCursor; } while (cursor && ++n < 50); return out; };
   async function open(c, st, now) {
+    const { Client, StdioClientTransport, getDefaultEnvironment, StreamableHTTPClientTransport, SSEClientTransport } = await sdk();
     const env = secret(c); const connect = async (t) => { const client = new Client({ name: 'cheapgeist', version: '1.0.0' }); await client.connect(t, { timeout: 60000 }); return client; };
     if (!c.url) { const l = c.ext ? launchOf(c.ext, env, store.path('extensions', c.id)) : { command: c.command, args: (c.args || []).map((a) => a.replace(/\$\{([^}]+)\}/g, (m, k) => env[k] ?? m)), env }; const r = await runtime.resolve(l.command, l.args); return connect(new StdioClientTransport({ command: r.command, args: r.args, env: { ...getDefaultEnvironment(), ...l.env, ...r.env }, ...(c.ext ? { cwd: store.path('extensions', c.id) } : {}), stderr: 'ignore' })); }
     const u = new URL(c.url); if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('The address must start with https://');
@@ -41,7 +39,7 @@ export function createConnectors(store, onChange, { openLink, runtime } = {}) {
       const client = await open(c, st, now); if (live.get(c.id) !== st) return client.close();
       st.client = client; client.onclose = () => { if (live.get(c.id) === st && st.status === 'on') { st.status = 'error'; st.error = 'It stopped. Press Try again.'; st.tools = []; onChange(); } };
       const can = client.getServerCapabilities() || {}; const load = async () => { if (can.tools) st.tools = await all((p) => client.listTools(p), 'tools'); };
-      await load(); if (can.tools?.listChanged) client.setNotificationHandler(ToolListChangedNotificationSchema, () => load().then(onChange, () => {}));
+      await load(); if (can.tools?.listChanged) client.setNotificationHandler((await sdk()).ToolListChangedNotificationSchema, () => load().then(onChange, () => {}));
       if (can.prompts) st.prompts = await all((p) => client.listPrompts(p), 'prompts').catch(() => []); if (can.resources) st.resources = await all((p) => client.listResources(p), 'resources').catch(() => []);
       st.status = 'on';
     } catch (e) { if (live.get(c.id) !== st) return; const own = c.url && /dynamic client registration|registration|invalid_client/i.test(e.message || ''); st.status = e.signin || e.message === 'cancelled' ? 'signin' : own ? 'own' : 'error'; st.error = e.message === 'cancelled' ? 'Not signed in yet.' : e.signin ? e.message : explain(e, c); try { await st.client?.close(); } catch {} }
@@ -52,7 +50,7 @@ export function createConnectors(store, onChange, { openLink, runtime } = {}) {
   return {
     startAll: () => store.connectors().filter((c) => !c.off).forEach((c) => start(c)), start, stop, signIn, cancel: (id) => live.get(id)?.cancel.abort(), stopAll: () => Promise.all([...live.keys()].map(stop)),
     state: () => store.connectors().map((c) => { const s = live.get(c.id); return { ...c, status: c.off ? 'off' : s?.status || 'off', error: s?.error, secretNames: Object.keys(secret(c)), prompts: (s?.prompts || []).map(({ name, title, description, arguments: a }) => ({ name, title, description, args: a || [] })), resources: (s?.resources || []).slice(0, 500).map(({ uri, name, title, description }) => ({ uri, name, title, description })), tools: (s?.tools || []).map((t) => ({ name: t.name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })) }; }),
-    tools: () => { const used = new Set(); return store.connectors().filter((c) => !c.off).flatMap((c) => (live.get(c.id)?.tools || []).filter((t) => c.rules?.[t.name] !== 'never').map((t) => { let name = `${slug(c.name) || 'app'}__${t.name}`.replace(/[^\w-]/g, '_').slice(0, 60); for (let n = 2, b = name; used.has(name); n++) name = `${b}_${n}`; used.add(name); return { name, description: (t.description || t.title || t.name).slice(0, 1000), schema: t.inputSchema || { type: 'object', properties: {} }, connector: c, tool: t.name }; })); },
+    tools: () => { const used = new Set(); return store.connectors().filter((c) => !c.off).flatMap((c) => (live.get(c.id)?.tools || []).filter((t) => c.rules?.[t.name] !== 'never').map((t) => { let name = `${slug(c.name) || 'app'}__${t.name}`.replace(/[^\w-]/g, '_').slice(0, 60); for (let n = 2, b = name; used.has(name); n++) name = `${b}_${n}`; used.add(name); return { name, description: (t.description || t.title || t.name).slice(0, 1000), schema: t.inputSchema || { type: 'object', properties: {} }, connector: c, tool: t.name, readOnly: !!t.annotations?.readOnlyHint }; })); },
     async prompt(id, name, args) { const r = await live.get(id).client.getPrompt({ name, arguments: args }); return r.messages.map((m) => m.content.type === 'text' ? m.content.text : m.content.resource?.text || '').filter(Boolean).join('\n\n'); },
     async resource(id, uri) { const r = await live.get(id).client.readResource({ uri }); const x = r.contents?.[0]; if (!x) throw new Error('It is empty.'); return x.text != null ? { bytes: Buffer.from(x.text), text: true } : { bytes: Buffer.from(x.blob || '', 'base64') }; },
     async call(t, args, signal) { const s = live.get(t.connector.id); if (s?.status !== 'on') throw new Error('This connector is not running.'); const c = t.connector; const lost = (e) => { if (needsSignIn(e)) { s.status = 'signin'; s.error = 'Sign in again to use this.'; s.tools = []; onChange(); return new Error(`${c.name} needs you to sign in again, in Settings, Connectors.`); } return e; }; try { if (c.url && !Object.keys(secret(c)).length) await signIn.fresh(c); } catch (e) { throw lost(e); }

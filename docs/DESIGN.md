@@ -20,6 +20,9 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 | `src/main/tools.js` | built-in tools (files, web, artifacts, documents, memory, commands) |
 | `src/main/store.js` | JSON files on disk, atomic writes, encrypted keys |
 | `src/main/mcp.js` | connectors (local command or web address) |
+| `src/main/sidekick.js` | the task list, background jobs, morning brief and check-ins |
+| `src/main/remote.js` | the phone link: serves the same interface to the person's own phone |
+| `src/phone`, `android` | the phone's half of the bridge, and the Android app around it |
 | `src/ui` | React interface, talks to main through one checked bridge |
 | `src/frame` | runtime for artifacts, isolated on its own origin with no network access |
 
@@ -33,6 +36,8 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 - Keys are encrypted by the operating system (DPAPI on Windows) and never sent to the interface.
 - Cheapgeist's browser is a separate window with its own cookies. It asks for each new site, and again before buttons that buy, send or delete. It never fills passwords, codes or card numbers, and page text is marked as untrusted.
 - Mouse and keyboard control is off until turned on, asks in every chat, shows a banner, and stops on Esc. It refuses terminals, password managers and Cheapgeist's own windows.
+- Briefs, check-ins and helpers can only read: anything that would ask is refused. Instructions the model writes for itself are never treated as the person's own words, so links in them ask first.
+- The phone link is off until switched on. It answers only this computer, Tailscale and (if ticked) home Wi-Fi, needs a 256-bit key, refuses other host names, and offers only an allowed list of actions: nothing that runs a program, adds a key or app, raises permissions or wipes data. Creations are sandboxed there too. Plain http carries it, which Tailscale encrypts; home Wi-Fi does not, and the setting says so.
 - Plugins add skills and connectors only. Automatic scripts and helper agents inside a plugin are left out and named. A connector that runs a program still needs a yes.
 
 ## Hands and plugins
@@ -41,4 +46,4 @@ the capability and ease of today's best AI desktop apps with its own name, look,
 - `src/main/plugins.js`, `src/shared/plugins.json` plugin stores on GitHub and the shelf that comes with Cheapgeist
 
 ## Not included
-Cloud sync, phone remote control, sharing links, SSH and pull request tools, automatic updates (the installer is unsigned, so the app only says when a new version is out).
+Cloud sync, using the phone without the computer, sharing links, SSH and pull request tools, automatic updates (the installer is unsigned, so the app only says when a new version is out).

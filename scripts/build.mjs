@@ -6,6 +6,7 @@ await Promise.all([
   build({ ...o, entryPoints: ['src/main/main.js'], outfile: 'dist/main.cjs', platform: 'node', target: 'node22', format: 'cjs', external: ['electron'], loader: { '.ps1': 'text' }, define: { 'import.meta.dirname': '__dirname' }, logOverride: { 'empty-import-meta': 'silent' } }),
   build({ ...browser, entryPoints: { app: 'src/ui/main.jsx' }, outdir: 'dist/ui', format: 'iife', jsx: 'automatic', loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'fonts/[name]-[hash]' }),
   build({ ...browser, entryPoints: { util: 'src/ui/util.js' }, outdir: 'dist/ui', format: 'esm' }),
+  build({ ...browser, entryPoints: { bridge: 'src/phone/bridge.js' }, outdir: 'dist/ui', format: 'iife' }),
   build({ ...browser, entryPoints: { 'pdf.worker': 'node_modules/pdfjs-dist/build/pdf.worker.mjs' }, outdir: 'dist/ui', format: 'esm' }),
   build({ ...browser, entryPoints: { react: 'src/frame/react.js', mermaid: 'src/frame/mermaid.js' }, outdir: 'dist/frame', format: 'iife' }),
 ]);

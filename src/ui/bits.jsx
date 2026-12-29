@@ -16,6 +16,6 @@ export function Dialog({ title, close, children, wide }) {
   return <div className="veil" onMouseDown={(e) => e.target === e.currentTarget && close()}><div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={r}><header><h2>{title}</h2><Icon icon={X} label="Close" onClick={close} /></header>{children}</div></div>;
 }
 /** Click once to arm, again to do it. Used for anything that removes something. */
-export function Sure({ children, sure = 'Press again to remove', onYes, ...p }) { const [a, s] = useState(false); useEffect(() => { if (a) { const t = setTimeout(() => s(false), 3000); return () => clearTimeout(t); } }, [a]); return <Btn {...p} className={a ? 'armed' : ''} data-keep onClick={() => { if (a) { s(false); onYes(); } else s(true); }}>{a ? sure : children}</Btn>; }
+export function Sure({ children, sure = 'Press again to remove', onYes, className = '', ...p }) { const [a, s] = useState(false); useEffect(() => { if (a) { const t = setTimeout(() => s(false), 3000); return () => clearTimeout(t); } }, [a]); return <Btn {...p} className={`${className} ${a ? 'armed' : ''}`} data-keep onClick={() => { if (a) { s(false); onYes(); } else s(true); }}>{a ? sure : children}</Btn>; }
 export const Empty = ({ title, children }) => <div className="empty"><Logo size={36} /><h3>{title}</h3><p>{children}</p></div>;
 export const Select = ({ children, ...p }) => <span className="select"><select {...p}>{children}</select><ChevronDown size={15} /></span>;
