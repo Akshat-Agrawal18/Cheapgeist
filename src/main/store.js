@@ -7,7 +7,7 @@ export const checkId = (id) => { if (!SAFE.test(id)) throw new Error('Bad id'); 
 export const DEFAULTS = {
   onboarded: false, name: '', about: '', theme: 'system', textSize: 'medium', font: 'figtree', enter: 'send',
   provider: null, model: null, effort: 'medium', style: 'normal', styles: [], webSearch: true, memory: true, pastChats: true, artifacts: true,
-  showCost: true, priceList: true, updateCheck: true, quickKey: 'CommandOrControl+Alt+Space', tray: true, openAtLogin: false, voice: '', browser: true, screen: false, disabledModels: [],
+  showCost: true, priceList: true, updateCheck: true, countMe: null, quickKey: 'CommandOrControl+Alt+Space', tray: true, openAtLogin: false, voice: '', browser: true, screen: false, disabledModels: [],
 };
 
 export function createStore(root, crypt) {

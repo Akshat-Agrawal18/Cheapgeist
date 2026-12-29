@@ -74,7 +74,7 @@ It has a dark mode. Of course it has a dark mode, it's a ghost.
 
 ## So where does my stuff go?
 
-Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server and I don't track you, mostly because I'd have no idea what to do with the information.
+Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server reading along, and I don't track you, mostly because I'd have no idea what to do with the information. I would like to know how many of you there are, so the app asks once whether it may count you. Say yes and once a day it sends a random number and the kind of computer (Windows, Mac or Linux), nothing else. It is off unless you say yes, and you can switch it off again in **Settings**, then **Your data**, or with `DO_NOT_TRACK=1`.
 
 What does leave: once a day the app asks GitHub for the newest version number, which you can switch off. Your message goes to the provider you picked, along with whatever files or memory the answer needs. Their privacy rules apply from there, so read them if it matters. Web searches and connectors talk to those services when you use them. With Ollama, the chatting itself never leaves the building.
 
