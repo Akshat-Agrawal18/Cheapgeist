@@ -31,7 +31,7 @@ export const PROVIDERS = [
   },
   {
     id: 'google', name: 'Google Gemini', kind: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta', free: true,
-    blurb: 'Works with your Google account.', badge: 'Free in some countries',
+    blurb: 'Paid only in the UK, EU and Switzerland.', badge: 'Free elsewhere',
     keyUrl: 'https://aistudio.google.com/apikey', site: 'Google AI Studio', keyStarts: 'AIza or AQ.',
     match: /^(AIza|AQ\.)/, prefer: [/flash(?!.*(lite|image|tts|live))/, /flash/, /pro/],
     steps: ['Sign in with your Google account.', 'Press the “Create API key” button.', 'Press the copy icon next to your new key.'],
