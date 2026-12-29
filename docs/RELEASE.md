@@ -6,6 +6,13 @@ It left the house. You can now pester it from your phone, and it can chase your 
 - **Your phone.** Switch on **Settings**, then **Phone**, and scan the code. The phone is a window into the app on your computer, so the computer has to be on. Add [Tailscale](https://tailscale.com/download) (free) on both to reach it from anywhere. There's an Android app in the `android` folder.
 - **Lighter.** Long answers take about half the work to draw, big libraries wait until you need them, and the hidden PDF reader goes to bed after a minute.
 
-**Download the `Cheapgeist-Setup` file below** (64-bit Windows). It installs over your current version, and your chats and keys stay put. It isn't signed, so Windows may complain. Press **More info**, then **Run anyway**.
+| Your computer | Download |
+|---|---|
+| Windows (64-bit) | `Cheapgeist-Setup.exe` |
+| Mac with Apple chip | `Cheapgeist-mac-apple-silicon.dmg` |
+| Older Intel Mac | `Cheapgeist-mac-intel.dmg` |
+| Ubuntu or Debian Linux | `Cheapgeist-linux.deb` |
+
+It installs over your current version, and your chats and keys stay put. It isn't signed with a paid certificate, so your computer may complain. Windows: press **More info**, then **Run anyway**. Mac: **System Settings → Privacy & Security → Open Anyway**. Mouse and keyboard control is not on Mac yet.
 
 No API key? The README walks you through getting a free one from NVIDIA.

@@ -1,5 +1,6 @@
 // `node --test tests/unit/` on Node 22 runs the directory as one script, which resolves to this file.
 import './adapters.test.js';
+import './count.test.js';
 import './documents.test.js';
 import './engine.test.js';
 import './hands.test.js';

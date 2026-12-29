@@ -3,7 +3,7 @@ import path from 'node:path'; import fs from 'node:fs'; import { randomBytes } f
 import { createStore, uid, thread, plain, parseSkill } from './store.js'; import { createExtractor, MIME, ext } from './extract.js'; import { createWeb } from './web.js'; import { createConnectors } from './mcp.js';
 import { builtinTools } from './tools.js'; import { createEngine, friendlyError } from './engine.js'; import { listModels } from './adapters.js'; import { createScheduler, nextRun } from './schedule.js';
 import { createBrowser, browserTools } from './browser.js'; import { createScreen, screenTools } from './screen.js'; import { createPlugins } from './plugins.js'; import HANDS from './hands.ps1'; import SHELF from '../shared/plugins.json';
-import { createRuntime } from './runtime.js'; import { createUpdates, releasePage, RELEASES } from './updates.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
+import { countUser } from './count.js'; import { createRuntime } from './runtime.js'; import { createUpdates, releasePage, RELEASES } from './updates.js'; import { readExtension, unpack } from './extensions.js'; import { searchRegistry } from './registry.js'; import { HOME_CALLBACK } from './oauth.js'; import DIRECTORY from '../shared/connectors.json';
 import { createTasks, createSidekick } from './sidekick.js'; import { createRemote, addresses, pairLink, newKey } from './remote.js'; import qrcode from 'qrcode-generator';
 import { localHost, inBackup, runLine } from './safety.js'; import { PROVIDERS, providerById, pickDefault, isChatModel, cleanKey } from '../shared/providers.js'; import { ANTHROPIC_PRICES } from './prices.js';
 
@@ -110,10 +110,11 @@ const providerView = () => PROVIDERS.map(({ match, prefer, ...p }) => { const c 
 const launch = (chat, o) => { engine.run(chat, o).catch((e) => send(chat.id, { type: 'failed', text: e.message })); awake(); };
 function awake() { const on = engine.running().length > 0; if (on && keepAwake === null) keepAwake = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && keepAwake !== null) { powerSaveBlocker.stop(keepAwake); keepAwake = null; } }
 async function takeFile(owner, name, buf) { if (buf.length > 100e6) throw new Error(`${name} is over 100 MB.`); const e = ext(name); if (MIME[e]?.startsWith('image/') && buf.length > 20e6) throw new Error('This picture is over 20 MB.'); const { mime, text } = await extract(name, buf); return store.putFile(owner, name, mime, buf, text); }
-const boot = () => ({ settings: store.settings(), tasks: tasks.list(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), update: updates.known(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable() });
+const boot = () => ({ settings: store.settings(), tasks: tasks.list(), providers: providerView(), chats: store.index(), projects: store.projects(), version: app.getVersion(), update: updates.known(), platform: process.platform, running: engine.running(), dark: dark(), encrypted: safeStorage.isEncryptionAvailable(), canCount: !testMode && process.env.DO_NOT_TRACK !== '1' });
+const count = () => { if (!testMode) countUser({ store }).catch(() => {}); };
 
 const api = {
-  boot, setSettings: (v) => { const before = store.settings().sidekick; const s = store.setSettings(v); if (v.sidekick) sidekick.changed(before, s.sidekick); const quickOk = applySettings(s); if ('updateCheck' in v || 'onboarded' in v) { tellUpdate(updates.known()); lookForUpdate(); } return { ...s, quickOk }; },
+  boot, setSettings: (v) => { const before = store.settings().sidekick; const s = store.setSettings(v); if (v.sidekick) sidekick.changed(before, s.sidekick); const quickOk = applySettings(s); if ('updateCheck' in v || 'onboarded' in v) { tellUpdate(updates.known()); lookForUpdate(); } if (v.countMe) count(); return { ...s, quickOk }; },
   async checkUpdate() { const r = await updates.check(); tellUpdate(r.newer ? { version: r.latest } : null); return r; },
   openUpdate: () => { const v = updates.latest(); openLink(v ? releasePage(v) : RELEASES); },
   openLink, clipboard: () => clipboard.readText().slice(0, 500), copy: (t) => clipboard.writeText(String(t)),
@@ -231,6 +232,6 @@ app.whenReady().then(async () => {
   remote = createRemote({ api, store, ui: UI, rt: FRAME, page: (t) => { const p = pages.get(t); return p && { html: p.html, csp: p.csp || ART_CSP }; }, madePath, ...(process.env.GEIST_PHONE_PORT ? { port: +process.env.GEIST_PHONE_PORT } : {}) });
   ipcMain.handle('api', async (e, method, args) => { if (!e.senderFrame?.url.startsWith('app://cheapgeist/') || e.senderFrame.parent || !Object.hasOwn(api, method)) return { error: 'Not allowed' }; try { return { value: await api[method](...args) }; } catch (x) { return { error: x.message || String(x) }; } });
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setBackgroundColor(bg()); if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay()); } send(null, { type: 'theme', dark: dark() }); });
-  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); sidekick.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3); lookForUpdate(); setInterval(lookForUpdate, 6 * 3600e3);
+  applySettings(store.settings()); createWindow(!process.argv.includes('--hidden')); mcp.startAll(); scheduler = createScheduler(store, startSchedule); scheduler.begin(); sidekick.begin(); loadPrices(); setInterval(loadPrices, 6 * 3600e3); lookForUpdate(); count(); setInterval(lookForUpdate, 6 * 3600e3);
   if (testMode) globalThis.cheapgeistTest = { showQuick, scheduler, store, pages, browser, hands, sidekick, remote };
 });

@@ -1,7 +1,9 @@
 <p align="center"><img src="build/icon.png" width="120" alt="Cheapgeist logo: a winking ghost with a leaf for a hat"></p>
 <h1 align="center">Cheapgeist</h1>
 <p align="center"><b>The AI app that haunts your computer instead of your credit card.</b></p>
-<p align="center"><a href="../../releases/latest">Download for Windows</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
+<p align="center"><a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe">Download for Windows</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg">Mac</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb">Linux</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
+
+<p align="center">A free AI chat app for Windows. Use your own key, or a model on your own PC. <a href="https://akshat-apps.vercel.app/cheapgeist"><b>See what it does and get it</b></a></p>
 
 ![Cheapgeist's home screen, being suspiciously calm](docs/images/home.png)
 
@@ -19,8 +21,8 @@ If you're happy in the big companies' apps, stay there. They're good, and I won'
 
 ## Start here (five minutes, no degree required)
 
-1. [Download the installer](../../releases/latest). It's the file called `Cheapgeist-Setup`, followed by a version number, and it needs 64-bit Windows.
-2. Open it. Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
+1. Download the installer: [Windows](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe) (64-bit), [Mac with Apple chip](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg), [older Intel Mac](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-intel.dmg) or [Ubuntu and Debian Linux](https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb). Mac and Linux builds are new.
+2. Open it. (On a Mac, drag Cheapgeist to Applications, and if it will not open, go to **System Settings → Privacy & Security** and press **Open Anyway**.) Windows will probably gasp and say it "protected your PC". That's because I haven't paid for a signing certificate (see: name of app). Press **More info**, then **Run anyway**. Not comfortable with that? Fair. All the code is right here, so you can read it or build it yourself.
 3. Type your name.
 4. Pick a brain. That's what the app calls a model provider, because "model provider" puts people to sleep.
 5. Paste your key. Say hi.
@@ -85,7 +87,7 @@ It has a dark mode. Of course it has a dark mode, it's a ghost.
 
 ## So where does my stuff go?
 
-Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server and I don't track you, mostly because I'd have no idea what to do with the information. If you switch on the phone link, your own phone can reach that computer, and nobody else's can without the code.
+Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server reading along, and I don't track you, mostly because I'd have no idea what to do with the information. I would like to know how many of you there are, so the app asks once whether it may count you. Say yes and once a day it sends a random number and the kind of computer (Windows, Mac or Linux), nothing else. It is off unless you say yes, and you can switch it off again in **Settings**, then **Your data**, or with `DO_NOT_TRACK=1`. If you switch on the phone link, your own phone can reach that computer, and nobody else's can without the code.
 
 What does leave: once a day the app asks GitHub for the newest version number, which you can switch off. Your message goes to the provider you picked, along with whatever files or memory the answer needs. Their privacy rules apply from there, so read them if it matters. Web searches and connectors talk to those services when you use them. With Ollama, the chatting itself never leaves the building.
 
