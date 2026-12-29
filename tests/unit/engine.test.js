@@ -88,3 +88,49 @@ test('only addresses the person or a search gave are opened without asking', asy
   await engine.run(chat); await settled();
   assert.deepEqual([...new Set(asked)], ['https://in-page.test/c', 'https://in-file.test/d']);
 });
+
+const lastText = (r) => { const m = r.json.messages.at(-1); return typeof m.content === 'string' ? m.content : ''; };
+test('words added mid-answer are read at the next step, and stay in order afterwards', async (t) => {
+  let engine, chat;
+  const { s, engine: en, chat: c } = await rig(t, (_q, res, r) => {
+    if (!r.json.tools) return reply(res, say('A title'));
+    if (r.json.messages.at(-1).role === 'tool') return reply(res, say('One.'));
+    if (/while you were working/.test(lastText(r))) return reply(res, say('Two.'));
+    engine.nudge(chat.id, 'also this'); return reply(res, call('list_folder', { path: '.' }));
+  });
+  engine = en; chat = c; assert.equal(engine.nudge(chat.id, 'x'), false, 'nothing is running yet');
+  const msg = await engine.run(chat); await settled();
+  assert.deepEqual(msg.parts.map((p) => p.t), ['text', 'tool', 'note', 'text']);
+  const sent = s.requests.filter((r) => r.json.tools).at(-1).json.messages; assert.deepEqual(sent.slice(-2).map((m) => m.role), ['tool', 'user']); assert.match(sent.at(-1).content, /also this/);
+  engine.addUser(chat, { text: 'next' }); await engine.run(chat);
+  const asked = s.requests.filter((r) => r.json.tools).find((r) => lastText(r) === 'next'); assert.deepEqual(asked.json.messages.slice(1).map((m) => m.role), ['user', 'assistant', 'tool', 'user', 'assistant', 'user']);
+});
+test('words added as the answer ends are answered too', async (t) => {
+  let n = 0, engine, chat;
+  const x = await rig(t, (_q, res, r) => { if (!r.json.tools) return reply(res, say('A title')); if (!n++) { engine.nudge(chat.id, 'one more'); return reply(res, say('First.')); } return reply(res, say(' Second.')); });
+  ({ engine, chat } = x); const msg = await engine.run(chat); await settled();
+  assert.deepEqual(msg.parts.map((p) => p.t), ['text', 'note', 'text']); assert.equal(msg.stop, 'end');
+});
+test('ask_user waits for the answer and passes it on', async (t) => {
+  const { s, engine, chat } = await rig(t, (_q, res, r) => reply(res, !r.json.tools ? say('A title') : r.json.messages.some((m) => m.role === 'tool') ? say('Thanks.') : call('ask_user', { question: 'Which?', options: ['A', 'B'] })), (en, ask) => { assert.equal(ask.question, true); assert.deepEqual(ask.options, ['A', 'B']); en.answer(ask.id, { text: 'B' }); });
+  const msg = await engine.run(chat); await settled();
+  assert.equal(msg.parts.find((p) => p.t === 'tool').status, 'done'); assert.equal(s.requests.filter((r) => r.json.tools).at(-1).json.messages.at(-1).content, 'The person answered: B');
+});
+test('helpers can read but not write, and their cost counts', async (t) => {
+  const offered = [];
+  const { s, engine, chat, folder } = await rig(t, (_q, res, r) => {
+    if (!r.json.tools) return reply(res, say('A title'));
+    if (/You are a helper/.test(r.json.messages[0].content)) { offered.push(r.json.tools.map((x) => x.function.name)); return reply(res, r.json.messages.some((m) => m.role === 'tool') ? say('I could not write.') : call('write_file', { path: 'sneaky.txt', content: 'x' })); }
+    return reply(res, r.json.messages.some((m) => m.role === 'tool') ? say('Done.') : call('delegate', { jobs: [{ title: 'One', instructions: 'look around' }] }));
+  });
+  const msg = await engine.run(chat); await settled();
+  assert.ok(!fs.existsSync(path.join(folder, 'sneaky.txt')));
+  for (const names of offered) { assert.ok(names.includes('read_file')); for (const n of ['write_file', 'run_command', 'delegate', 'ask_user', 'remember']) assert.ok(!names.includes(n), n); }
+  assert.match(msg.parts.find((p) => p.t === 'tool').result, /## One\nI could not write\./); assert.match(s.requests.filter((r) => r.json.tools && !/You are a helper/.test(r.json.messages[0].content)).at(-1).json.messages.at(-1).content, /## One/);
+});
+test('folder notes are read into the instructions, and then memory asks first', async (t) => {
+  let system = '';
+  const { engine, chat, folder } = await rig(t, (_q, res, r) => { if (r.json.tools) system = r.json.messages[0].content; reply(res, say('ok')); });
+  fs.writeFileSync(path.join(folder, 'CHEAPGEIST.md'), 'Use tabs.'); await engine.run(chat); await settled();
+  assert.match(system, /<folder_notes>\nUse tabs\.\n<\/folder_notes>/); assert.equal(chat.tainted, true); assert.ok(engine.outside(chat));
+});

@@ -16,6 +16,16 @@ export async function llm() {
       const plan = JSON.parse(lastUser.slice(4)); const from = b.messages.findLastIndex((m) => m.role === 'user' && text(m).startsWith('RUN')); const res = b.messages.slice(from).filter((m) => m.role === 'tool').map(text); const next = plan[res.length]; if (!next) { await say(`Finished. ${res.at(-1).slice(0, 600)}`); return end(); }
       const page = [...res].reverse().find((x) => /\[\d+\]/.test(x)) || ''; const args = Object.fromEntries(Object.entries(next[1]).map(([k, v]) => [k, typeof v === 'string' && v[0] === '@' ? +(new RegExp(`\\[(\\d+)\\] [a-z ]+ "${v.slice(1)}`).exec(page)?.[1] || 999) : v])); if (!has(next[0])) { await say(`NO TOOL ${next[0]}`); return end(); } return call(next[0], args);
     }
+    const system = text(b.messages[0]);
+    if (/You are a helper/.test(system)) { await say(`Found: ${lastUser}`); return end(); }
+    if (/note from me/.test(lastUser)) { await say('Got your note: ' + lastUser.split('\n').slice(1).join(' ')); return end(); }
+    if (/take your time/.test(lastUser)) { if (after) { await say('Finished without a note.'); return end(); } return call('run_javascript', { code: 'const t = Date.now(); while (Date.now() - t < 2500); return 1' }); }
+    if (/remind me to water/.test(lastUser)) { if (after) { await say('It is on your list.'); return end(); } return call('add_task', { title: 'Water the fern' }); }
+    if (/in the background/.test(lastUser)) { if (after) { await say('I have started on it.'); return end(); } return call('start_task', { title: 'Tally the garden', instructions: 'Tally the garden for me' }); }
+    if (/^Tally the garden/.test(lastUser)) { await say('Three ferns and one rose.'); return end(); }
+    if (/quiz me/.test(lastUser)) { if (after) { await say(`You picked it. ${after}`); return end(); } return call('ask_user', { question: 'Which colour?', options: ['Sage', 'Amber'] }); }
+    if (/split this up/.test(lastUser)) { if (after) { await say(`Together: ${after.replace(/\n/g, ' ')}`); return end(); } return call('delegate', { jobs: [{ title: 'Ferns', instructions: 'count ferns' }, { title: 'Roses', instructions: 'count roses' }] }); }
+    if (/^Morning brief/.test(lastUser)) { await say('One thing needs you today: the fern.'); return end(); }
     if (/slowly/.test(lastUser)) { await say('word '.repeat(400), 25); return end(); }
     if (/leaf game/.test(lastUser)) { if (after) { await say('Your leaf counter is ready. Press the button to pick one.'); return end(); } return call('create_artifact', { title: 'Leaf counter', type: 'react', content: REACT }); }
     if (/write a note/.test(lastUser)) { if (after) { await say(`Done. ${/said no/.test(after) ? 'I left it alone.' : 'The note is in your folder.'}`); return end(); } return call('write_file', { path: 'note.txt', content: 'Buy apples\nCall Mum\n' }); }

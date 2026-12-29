@@ -6,6 +6,11 @@ const S = (properties, required = Object.keys(properties)) => ({ type: 'object',
 const str = (description) => ({ type: 'string', description });
 const clip = (s, n = 40000) => s.length > n ? `${s.slice(0, n)}\n…(cut: ${s.length - n} more characters)` : s;
 
+// What Cheapgeist's own tools do never brings words in from outside, so it never makes memory changes ask.
+const OWN = new Set(['create_artifact', 'update_artifact', 'create_file', 'run_javascript', 'remember', 'forget', 'update_plan', 'write_file', 'edit_file', 'move_file', 'delete_file', 'list_tasks', 'add_task', 'update_task', 'start_task', 'ask_user']);
+/** Whether a chat has taken in words the person did not write: pages, files, app data. */
+export const outside = (chat, project) => !!chat.tainted || !!project?.files.length || thread(chat).some((m) => m.role === 'user' ? m.files?.length : m.parts?.some((p) => p.t === 'tool' && p.status !== 'denied' && !OWN.has(p.name)));
+
 /** Resolve a path and make sure it stays inside the chosen folder, even through links. */
 export function inside(root, rel = '.') {
   const real = fs.realpathSync(root); const full = path.resolve(real, rel);
@@ -28,7 +33,7 @@ export function lineDiff(a, b) {
   out.push(...x.slice(x.length - e, x.length - e + 2).map((l) => ['=', l])); return out.slice(0, 400);
 }
 
-export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [] }) {
+export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [], tasks, startTask }) {
   const T = [...hands];
   const add = (name, group, description, schema, run, o = {}) => T.push({ name, group, description, schema, run, ...o });
 
@@ -53,15 +58,13 @@ export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [
       const same = (u) => { try { return new URL(u).href.replace(/\/(?=#|$)/, ''); } catch { return u; } }; const known = new Set((c.seenText().match(/https?:\/\/[^\s<>"'`]+/g) || []).flatMap((u) => [u, u.replace(/[)\].,;:!?*_|]+$/, '')]).flatMap((u) => [u, u.replace(/#.*/, '')]).map(same)); return known.has(same(a.url)) ? null : { title: 'Open this web page?', detail: a.url, key: `page:${host(a.url)}` }; } });
 
   // A page, file or app can carry words meant to plant a lasting instruction. Once a chat has taken any in, the person confirms memory changes.
-  const OWN = new Set(['create_artifact', 'update_artifact', 'create_file', 'run_javascript', 'remember', 'forget', 'update_plan', 'write_file', 'edit_file', 'move_file', 'delete_file']);
-  const outside = (c) => !!c.project?.files.length || thread(c.chat).some((m) => m.role === 'user' ? m.files?.length : m.parts?.some((p) => p.t === 'tool' && p.status !== 'denied' && !OWN.has(p.name)));
   const NOTE = 'This chat has read pages, files or app data, so check that this is what you want.';
 
   add('remember', 'memory', 'Save one lasting fact about the person (a preference, their work, a goal) for future chats. Do not save secrets, passing details, or things they did not say.', S({ fact: str('One short sentence') }),
     (a) => { store.setMemory([...store.memory(), { id: uid(), text: a.fact.slice(0, 400), ts: Date.now() }]); return { text: 'Saved.', meta: { memory: a.fact } }; },
-    { ask: (a, c) => outside(c) ? { title: 'Remember this about you?', detail: String(a.fact).slice(0, 400), note: NOTE } : null });
+    { ask: (a, c) => outside(c.chat, c.project) ? { title: 'Remember this about you?', detail: String(a.fact).slice(0, 400), note: NOTE } : null });
   add('forget', 'memory', 'Remove a saved memory by id.', S({ id: str('Memory id') }), (a) => { store.setMemory(store.memory().filter((m) => m.id !== a.id)); return 'Removed.'; },
-    { ask: (a, c) => outside(c) ? { title: 'Forget this memory?', detail: store.memory().find((m) => m.id === a.id)?.text || a.id, note: NOTE } : null });
+    { ask: (a, c) => outside(c.chat, c.project) ? { title: 'Forget this memory?', detail: store.memory().find((m) => m.id === a.id)?.text || a.id, note: NOTE } : null });
   add('search_past_chats', 'past', 'Search the person’s earlier chats on this computer by keywords.', S({ query: str('A few keywords') }),
     (a, c) => store.search(a.query).filter((r) => r.id !== c.chat.id).slice(0, 6).map((r) => { const ch = store.chat(r.id); const w = a.query.toLowerCase().split(/\s+/)[0]; return `## ${r.title} (${new Date(r.updated).toDateString()})\n${thread(ch).filter((m) => plain(m).toLowerCase().includes(w)).slice(0, 4).map((m) => `${m.role}: ${clip(plain(m), 700)}`).join('\n')}`; }).join('\n\n') || 'Nothing found.');
   add('read_skill', 'skills', 'Open the full instructions of a skill before doing the kind of work it covers.', S({ id: str('Skill id'), file: str('Optional extra file inside the skill') }, ['id']),
@@ -97,10 +100,31 @@ export function builtinTools({ store, web, extract, toPdf, runJs, mcp, hands = [
       ps.on('error', (e) => { clearTimeout(t); rej(e); }); ps.on('close', (code) => { clearTimeout(t); c.signal.removeEventListener('abort', kill); const o = out.length > 30000 ? `${out.slice(0, 8000)}\n…\n${out.slice(-22000)}` : out; res({ text: `${o.trim() || '(no output)'}\n[${late ? 'stopped after 5 minutes' : `finished with code ${code}`}]`, meta: { code } }); });
     }), { ask: (a, c) => c.chat.permission === 'all' ? null : { title: 'Run this command?', detail: a.command, note: a.why, code: true, key: `cmd:${a.command}` } });
 
+  /* Questions and helpers */
+  add('ask_user', 'ask', 'Ask the person one question and wait for the answer, when guessing would waste work or do the wrong thing. Give two to four short choices if you can.', S({ question: str('The question, in plain words'), options: { type: 'array', items: { type: 'string' }, description: 'Short choices' } }, ['question']),
+    async (a, c) => c.question({ title: String(a.question).slice(0, 300), options: (Array.isArray(a.options) ? a.options : []).slice(0, 4).map((o) => String(o).slice(0, 80)) }));
+  add('delegate', 'helpers', 'Send out up to four helpers that work at the same time, to read, search and look things up. They cannot change anything, and they see only the instructions you give them, so say everything each one needs. Use it when a job splits into parts that do not depend on each other. Each helper costs like a short chat.', S({ jobs: { type: 'array', items: S({ title: str('Two to five words'), instructions: str('Everything this helper needs to know and what to report') }) } }),
+    async (a, c) => { const jobs = (Array.isArray(a.jobs) ? a.jobs : []).slice(0, 4).filter((j) => j?.instructions); if (!jobs.length) throw new Error('Give at least one job.'); const state = jobs.map((j) => `${j.title || 'Helper'}: working`); const show = () => c.progress(state.join('\n'));
+      show(); const found = await Promise.all(jobs.map(async (j, i) => { try { const text = await c.helper(String(j.instructions)); state[i] = `${j.title || 'Helper'}: done`; show(); return `## ${j.title || `Helper ${i + 1}`}\n${clip(text, 8000)}`; } catch (e) { if (c.signal.aborted) throw e; state[i] = `${j.title || 'Helper'}: did not work`; show(); return `## ${j.title || `Helper ${i + 1}`}\nThis helper failed: ${e.message}`; } }));
+      return { text: found.join('\n\n'), meta: { helpers: jobs.map((j) => j.title || 'Helper') } }; });
+
+  /* The task list */
+  if (tasks) {
+    const line = (t) => `- [${t.id}] ${t.title} (${t.state}${t.due ? `, due ${t.due}` : ''})${t.note ? `: ${t.note}` : ''}`;
+    add('list_tasks', 'tasks', 'List the person’s tasks and where each one stands.', S({}), () => tasks.list().map(line).join('\n') || 'No tasks yet.');
+    add('add_task', 'tasks', 'Add something to the person’s task list. It does not start any work.', S({ title: str('Short title'), about: str('What it involves'), due: str('Date as YYYY-MM-DD, only if there is one') }, ['title']),
+      (a, c) => line(tasks.add({ ...a, tainted: outside(c.chat, c.project) })));
+    add('update_task', 'tasks', 'Change a task: its state (todo, working, ready = ready for the person, stopped, done), a one-line note, its title or due date. Mark it done only when the person says it is.', S({ id: str('Task id'), state: { type: 'string', enum: ['todo', 'working', 'ready', 'stopped', 'done'] }, note: str('One line'), title: str('New title'), due: str('YYYY-MM-DD') }, ['id']),
+      (a, c) => line(tasks.set(a.id, { state: a.state, note: a.note, title: a.title, due: a.due, tainted: outside(c.chat, c.project) })));
+    if (startTask) add('start_task', 'sidekick', 'Start a task in the background, in its own chat, while you keep talking. Give complete instructions: that chat sees nothing else of this one. Its result is posted back here. Use it for work that takes more than a quick answer. Give `id` to start a task already on the list.', S({ title: str('Short title'), instructions: str('Everything needed to do it'), id: str('Existing task id') }, ['title', 'instructions']),
+      (a, c) => { const t = startTask(c.chat, a); return { text: `Started in the background. Task id: ${t.id}`, meta: { task: t.id } }; });
+  }
+
   return (ctx) => {
     const st = store.settings(), g = new Set(['always']); if (st.artifacts) g.add('artifacts'); if (ctx.webOn) g.add('web');
     if (st.memory && !ctx.chat.private) g.add('memory'); if (st.pastChats && !ctx.chat.private) g.add('past'); if (store.skills().some((k) => !k.off)) g.add('skills');
     if (ctx.project?.files.length) g.add('project'); if (ctx.chat.folder) g.add('work'); if (st.browser && !ctx.chat.private) g.add('browser'); if (st.screen) g.add('screen');
+    if (ctx.chat.folder || ctx.chat.task) g.add('ask'); if (ctx.chat.folder || ctx.chat.research || ctx.chat.task) g.add('helpers'); if (ctx.chat.sidekick || ctx.chat.task || ctx.chat.quiet) g.add('tasks'); if (ctx.chat.sidekick) g.add('sidekick');
     const own = T.filter((t) => g.has(t.group));
     const ext = mcp.tools().map((t) => ({ ...t, external: true, run: async (a, c) => { const r = await mcp.call(t, a, c.signal); if (r.isError) throw new Error(r.text || 'The connector reported a problem.'); return { text: clip(r.text), images: r.images }; }, ask: () => { const rule = t.connector.rules?.[t.tool]; return rule === 'always' ? null : { title: `Let ${t.connector.name} do this?`, detail: t.tool.replace(/[_-]/g, ' '), args: true, key: `mcp:${t.connector.id}:${t.tool}`, forever: true }; } }));
     if (ext.length <= 40) return [...own, ...ext];
