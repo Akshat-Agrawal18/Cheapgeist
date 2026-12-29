@@ -64,9 +64,20 @@ It chats, obviously. It also reads your PDFs and pictures, and makes real Word, 
 - Routines, for the things you keep promising to do every Monday
 - 54 connectors in the list, and you can add any other [MCP](https://modelcontextprotocol.io) server
 - Plugins, built in or from public GitHub stores
+- **Sidekick**, one chat that keeps your to-do list, works on tasks in the background and can give you a morning brief
+- **Your phone**: the same app from your Android phone or any phone browser, with your computer doing the work
 - Its own browser window, plus mouse and keyboard control if you dare. That last one stays off until you turn it on, and Esc stops it.
 
 ![A tiny game it made, sitting next to the chat](docs/images/creation.png)
+
+## On your phone
+
+1. Open **Settings**, then **Phone**, and switch on **Let my phone connect**.
+2. Scan the code with your phone's camera.
+
+That works on home Wi-Fi if you tick **Also allow this Wi-Fi**. To use it from anywhere, put [Tailscale](https://tailscale.com/download) (free) on the computer and the phone, signed in to the same account. Your computer has to be on with Cheapgeist running, because the phone is only a window into it. Adding keys, apps and folders stays on the computer.
+
+The [Android app](android/README.md) adds notifications. Without it, the page works in the phone's browser.
 
 It has a dark mode. Of course it has a dark mode, it's a ghost.
 
@@ -74,7 +85,7 @@ It has a dark mode. Of course it has a dark mode, it's a ghost.
 
 ## So where does my stuff go?
 
-Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server and I don't track you, mostly because I'd have no idea what to do with the information.
+Your chats, files, projects and memory stay on your computer. There's no Cheapgeist server and I don't track you, mostly because I'd have no idea what to do with the information. If you switch on the phone link, your own phone can reach that computer, and nobody else's can without the code.
 
 What does leave: once a day the app asks GitHub for the newest version number, which you can switch off. Your message goes to the provider you picked, along with whatever files or memory the answer needs. Their privacy rules apply from there, so read them if it matters. Web searches and connectors talk to those services when you use them. With Ollama, the chatting itself never leaves the building.
 
@@ -86,7 +97,8 @@ This app is young, and I'd rather you heard it from me.
 
 - Most of the tests use pretend servers. One small real model, through Ollama, has been through the whole app from start to finish. Paid keys and the NVIDIA one still need real people to try them.
 - Not every connector sign-in has been proven. Google, Slack, Microsoft 365 and a few others make you register your own app ID first, which is exactly as fun as it sounds. Figma, Gamma, Square and Vercel only let in apps they've approved, and I'm not on the list.
-- No cloud sync or phone app, and it won't update itself. It will tell you when a new version is out, and installing it is up to you.
+- The phone link is new. It has been tested with a pretend phone, so real ones may find things.
+- No cloud sync, and it won't update itself. It will tell you when a new version is out, and installing it is up to you.
 
 Found something broken? [Open an issue](../../issues) and be as dramatic as you like. Just leave your API key out of it.
 
@@ -107,6 +119,7 @@ You need Node.js 22 or newer.
 | `src/main` | storage, model adapters, the answer loop, tools, connectors |
 | `src/ui` | everything you can see |
 | `src/shared` | the lists of providers, connectors and plugins |
+| `src/phone`, `android` | the phone side of the link, and the Android app |
 | `docs/DESIGN.md` | how it fits together, and the safety rules |
 
 The full commit history is here, including the parts where it was called Sprig. Every commit says what it did, so go digging. Pull requests are very welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) tells you where to start.
