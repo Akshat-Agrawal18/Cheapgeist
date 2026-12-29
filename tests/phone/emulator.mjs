@@ -21,13 +21,17 @@ if (API >= 33) await sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`)
 let page; const errors = [];
 const attach = async () => { await sleep(1500); const view = await device.webView({ pkg: PKG }); page = await view.page(); page.setDefaultTimeout(45000); page.on('pageerror', (e) => errors.push(String(e).slice(0, 200))); };
 const launch = () => sh(`am start -W -n ${PKG}/.MainActivity`);
+// Android's own windows (the confirm dialog) are outside the web page: read them from the screen and tap.
+const screen = async () => { await sh('uiautomator dump /sdcard/ui.xml'); return sh('cat /sdcard/ui.xml'); };
+const tapId = async (id) => { let xml = ''; for (let i = 0; i < 30; i++) { xml = await screen(); const m = xml.match(new RegExp(`resource-id="${id}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`)); if (m) { await sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); return xml; } await sleep(1000); } throw new Error(`no ${id} on screen: ${[...xml.matchAll(/text="([^"]+)"/g)].map((x) => x[1]).join(' | ').slice(0, 200)}`); };
+const see = async () => { try { return (await page.evaluate(() => `${location.pathname}${location.hash.slice(0, 5)} ${document.body.innerText}`)).replace(/\s+/g, ' ').slice(0, 160); } catch { return 'page gone'; } };
 const shot = async (n) => { try { fs.writeFileSync(`shots/api${API}-${n}.png`, await device.screenshot()); } catch {} };
-const step = async (name, f) => { try { await f(); results.push(`ok ${name}`); console.log('ok  ', name); } catch (e) { results.push(`FAIL ${name}: ${String(e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 220)}`); console.log('FAIL', name, e); } await shot(name.replace(/\W+/g, '-')); };
+const step = async (name, f) => { try { await f(); results.push(`ok ${name}`); console.log('ok  ', name); } catch (e) { results.push(`FAIL ${name}: ${String(e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 220)} [screen: ${await see()}]`); console.log('FAIL', name, e); } await shot(name.replace(/\W+/g, '-')); };
 const send = async (text) => { await page.getByLabel('Message').fill(text); await page.getByRole('button', { name: 'Send', exact: true }).click(); };
 const fresh = async () => { await page.evaluate(() => window.cheapgeistBack && document.querySelector('.panel') && window.cheapgeistBack()); await page.getByRole('button', { name: 'New chat' }).first().click(); await page.getByText('Ask me anything').first().waitFor({ state: 'attached' }).catch(() => {}); };
 
 await step('installs and opens on the linking screen', async () => { await launch(); await attach(); await page.getByText('Link your computer').waitFor(); });
-await step('a pairing link asks before linking', async () => { await sh(`am start -W -n ${PKG}/.MainActivity -a android.intent.action.VIEW -d 'cheapgeist://pair?u=http://10.0.2.2:${port}&k=${key}'`); await device.wait({ text: 'Link to this computer?' }); await shot('dialog'); await device.tap({ res: 'android:id/button1' }); });
+await step('a pairing link asks before linking', async () => { await sh(`am start -W -n ${PKG}/.MainActivity -a android.intent.action.VIEW -d 'cheapgeist://pair?u=http://10.0.2.2:${port}&k=${key}'`); await sleep(2500); await shot('dialog'); assert.match(await tapId('android:id/button1'), /Link to this computer\?/); await attach(); });
 const version = async () => { console.log('::notice title=WebView::' + await page.evaluate(() => navigator.userAgent)); };
 await step('shows the computer’s app', async () => { await page.getByLabel('Message').waitFor(); await version(); });
 await step('a message gets an answer', async () => { await send('hello from the phone'); await page.getByText('Rainbows happen').waitFor(); });
