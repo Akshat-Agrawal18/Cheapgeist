@@ -45,7 +45,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, name: linux }
+          - { os: ubuntu-latest, name: linux, round: 1 }
+          - { os: ubuntu-latest, name: linux, round: 2 }
+          - { os: ubuntu-latest, name: linux, round: 3 }
+          - { os: ubuntu-latest, name: linux, round: 4 }
+          - { os: ubuntu-latest, name: linux, round: 5 }
+          - { os: ubuntu-latest, name: linux, round: 6 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -86,6 +91,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.name }}-${{ matrix.dmg }}
+          name: screens-${{ matrix.name }}-${{ matrix.round }}
           path: tests/e2e/shots
           retention-days: 7
