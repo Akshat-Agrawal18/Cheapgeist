@@ -3,6 +3,8 @@
 <p align="center"><b>The AI app that haunts your computer instead of your credit card.</b></p>
 <p align="center"><a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-Setup.exe">Download for Windows</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-mac-apple-silicon.dmg">Mac</a> · <a href="https://github.com/Akshat-Agrawal18/Cheapgeist/releases/latest/download/Cheapgeist-linux.deb">Linux</a> · <a href="#get-a-free-nvidia-key-no-card-no-tears">Get a free key</a> · <a href="CONTRIBUTING.md">Help out</a></p>
 
+<p align="center">A free AI chat app for Windows. Use your own key, or a model on your own PC. <a href="https://akshat-apps.vercel.app/cheapgeist"><b>See what it does and get it</b></a></p>
+
 ![Cheapgeist's home screen, being suspiciously calm](docs/images/home.png)
 
 You know how this goes. You wanted to ask a robot one question about your lease, and now you have an account, a monthly plan and your most embarrassing 2 a.m. thoughts sitting on somebody else's server.
