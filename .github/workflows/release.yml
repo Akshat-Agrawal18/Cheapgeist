@@ -51,6 +51,18 @@ jobs:
           - { os: ubuntu-latest, name: linux, round: 4 }
           - { os: ubuntu-latest, name: linux, round: 5 }
           - { os: ubuntu-latest, name: linux, round: 6 }
+          - { os: ubuntu-latest, name: linux, round: 7 }
+          - { os: ubuntu-latest, name: linux, round: 8 }
+          - { os: ubuntu-latest, name: linux, round: 9 }
+          - { os: ubuntu-latest, name: linux, round: 10 }
+          - { os: ubuntu-latest, name: linux, round: 11 }
+          - { os: ubuntu-latest, name: linux, round: 12 }
+          - { os: ubuntu-latest, name: linux, round: 13 }
+          - { os: ubuntu-latest, name: linux, round: 14 }
+          - { os: ubuntu-latest, name: linux, round: 15 }
+          - { os: ubuntu-latest, name: linux, round: 16 }
+          - { os: ubuntu-latest, name: linux, round: 17 }
+          - { os: ubuntu-latest, name: linux, round: 18 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
