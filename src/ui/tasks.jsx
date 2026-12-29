@@ -1,4 +1,4 @@
-import { useState } from 'react'; import { Plus, Play, Check, Trash2, MessageCircle, Ghost, RotateCcw, ChevronDown } from 'lucide-react';
+import { useState, memo } from 'react'; import { Plus, Play, Check, Trash2, MessageCircle, Ghost, RotateCcw, ChevronDown } from 'lucide-react';
 import { api, useS, set, get, go, guard, saveSettings, connected } from './state.js'; import { Btn, Icon, Empty, Toggle, Select, Sure } from './bits.jsx';
 
 const GROUPS = [['ready', 'Ready for you'], ['working', 'Working'], ['stopped', 'Stopped'], ['todo', 'To do'], ['done', 'Done']];
@@ -7,11 +7,11 @@ const act = async (p) => { await guard(p); reload(); };
 export const openSidekick = async () => { const id = await guard(api.sidekick()); if (id) go('chat', id); };
 
 /** One line above Sidekick's box, so the list is never out of sight. */
-export function TaskStrip() {
+export const TaskStrip = memo(function TaskStrip() {
   const tasks = useS((s) => s.tasks); const n = (k) => tasks.filter((t) => t.state === k).length;
   const bits = [n('ready') && `${n('ready')} ready for you`, n('working') && `${n('working')} working`, n('todo') && `${n('todo')} to do`].filter(Boolean);
   return <button type="button" className="strip" onClick={() => go('tasks')}>{bits.length ? bits.join(' · ') : 'Your task list is empty'}</button>;
-}
+});
 
 function Row({ t }) {
   const open = t.chat && <Icon icon={MessageCircle} label="Open its chat" onClick={() => go('chat', t.chat)} />;

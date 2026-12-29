@@ -25,8 +25,16 @@ const testMode = !!process.env.GEIST_DATA;
 function serve(root, rel, headers) { const f = path.normalize(path.join(root, rel)); if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) return new Response('Not found', { status: 404 }); return new Response(fs.readFileSync(f), { headers: { 'content-type': TYPES[ext(f)] || 'application/octet-stream', 'x-content-type-options': 'nosniff', ...headers } }); }
 const send = (chat, e) => { remote?.emit(chat, e); for (const w of [win, quick, ...(browser?.windows() || [])]) if (w && !w.isDestroyed()) w.webContents.send('ev', chat, e); };
 
-let util; // a hidden page of our own that turns PDFs into text
-async function pdfToText(buf) { if (!util || util.isDestroyed()) { util = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } }); await util.loadURL('app://cheapgeist/util.html'); } return util.webContents.executeJavaScript(`pdfText(${JSON.stringify(buf.toString('base64'))})`); }
+let util; // the page that turns PDFs into text
+// A hidden window reads PDFs. It is closed again after a quiet minute, so it doesn't hold memory for the rest of the day.
+let pdfRest = null, pdfBusy = 0;
+async function pdfToText(buf) {
+  clearTimeout(pdfRest); pdfBusy++;
+  try {
+    if (!util || util.isDestroyed()) { util = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } }); util.ready = util.loadURL('app://cheapgeist/util.html'); }
+    await util.ready.catch((e) => { util?.destroy(); util = null; throw e; }); return await util.webContents.executeJavaScript(`pdfText(${JSON.stringify(buf.toString('base64'))})`);
+  } finally { if (!--pdfBusy) pdfRest = setTimeout(() => { util?.destroy(); util = null; }, 60e3); }
+}
 async function toPdf(html) { const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } }); const token = putPage(html, 'default-src \'none\'; style-src \'unsafe-inline\'; img-src data:'); try { await w.loadURL(`artifact://page/${token}`); return await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { top: 0.8, bottom: 0.8, left: 0.8, right: 0.8 } }); } finally { w.destroy(); pages.delete(token); } }
 async function runJs(code, files) {
   const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, partition: 'js-runner', disableDialogs: true } }); const token = putPage('<!doctype html>', "default-src 'none'; script-src 'unsafe-eval' 'unsafe-inline' blob:; worker-src blob:"); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault());

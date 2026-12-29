@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 export const api = new Proxy({}, { get: (_, m) => (...a) => window.cheapgeist.call(m, ...a) });
 let S = { ready: false, route: { name: 'home' }, chat: null, chats: [], projects: [], tasks: [], providers: [], settings: {}, running: [], toast: null, panel: null, notice: '', rail: innerWidth > 820, draft: {} };
 const subs = new Set();
@@ -6,6 +6,8 @@ export const get = () => S;
 matchMedia('(max-width: 820px)').addEventListener('change', (e) => set({ rail: !e.matches }));
 export const set = (v) => { S = { ...S, ...(typeof v === 'function' ? v(S) : v) }; subs.forEach((f) => f()); };
 export const useS = (sel) => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => sel(S));
+/** Like useS for several values at once: renders again only when one of them changes. */
+export const useShallow = (sel) => { const last = useRef(); return useS((s) => { const v = sel(s), p = last.current; return p && Object.keys(v).every((k) => Object.is(v[k], p[k])) ? p : (last.current = v); }); };
 let tt; export const toast = (text) => { clearTimeout(tt); set({ toast: text }); tt = setTimeout(() => set({ toast: null }), 3500); };
 export const guard = (p) => Promise.resolve(p).catch((e) => { toast(e.message); return undefined; });
 

@@ -1,5 +1,5 @@
 // Turn files people drop in into text a model can read.
-import mammoth from 'mammoth'; import JSZip from 'jszip';
+import JSZip from 'jszip';
 const unxml = (s) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
 export const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', html: 'text/html', csv: 'text/csv', md: 'text/markdown', json: 'application/json', svg: 'image/svg+xml', txt: 'text/plain', zip: 'application/zip', mp3: 'audio/mpeg' };
 export const ext = (n) => (n.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
@@ -26,7 +26,7 @@ export function createExtractor(pdfToText) {
     const e = ext(name); const mime = MIME[e];
     if (mime?.startsWith('image/') && e !== 'svg') return { mime, text: '' };
     if (e === 'pdf') return { mime, text: await pdfToText(buf).catch(() => '') };
-    if (e === 'docx') return { mime, text: (await mammoth.convertToMarkdown({ buffer: buf })).value.replace(/!\[[^\]]*\]\(data:[^)]*\)/g, '').replace(/\\([!-/:-@[-`{-~])/g, '$1') };
+    if (e === 'docx') return { mime, text: (await (await import('mammoth')).default.convertToMarkdown({ buffer: buf })).value.replace(/!\[[^\]]*\]\(data:[^)]*\)/g, '').replace(/\\([!-/:-@[-`{-~])/g, '$1') };
     if (e === 'xlsx' || e === 'xlsm') return { mime: MIME.xlsx, text: await xlsxToText(buf) };
     if (e === 'pptx') return { mime, text: await pptxToText(buf) };
     if (buf.subarray(0, 8000).includes(0)) throw new Error(`Cheapgeist can't read “.${e || 'this'}” files yet. Try a PDF, Word, Excel, PowerPoint, picture or text file.`);

@@ -1,6 +1,7 @@
 // The phone link: the same interface, served from this computer to the person's own phone.
 // Off until switched on. Answers only over Tailscale (and, if ticked, the home network), and only to the right long key.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { thread, plain } from './store.js';
 
 export const PHONE_PORT = 41738;
@@ -40,8 +41,9 @@ export function createRemote({ api, store, ui, rt, page, madePath, port = PHONE_
   let server = null, opts = {}, beat = null, error = '';
   const streams = new Set(), files = new Map(), fails = new Map(); let notices = [], last = 0;
 
-  /** A link that works once, for a few minutes: phones download through it without ever putting the key in an address. */
-  function oneTime(name, type, body) { const t = randomBytes(24).toString('base64url'); files.set(t, { name, type, body, until: Date.now() + 5 * 60e3 }); if (files.size > 30) files.delete(files.keys().next().value); return `/file/${t}/${encodeURIComponent(name)}`; }
+  /** A short-lived link, so phones download without ever putting the key in an address. It works a few times, not once:
+   *  the Android app's first look at it and the system's downloader are two separate requests. */
+  function shortLink(name, type, body) { const t = randomBytes(24).toString('base64url'); files.set(t, { name, type, body, until: Date.now() + 5 * 60e3, uses: 4 }); if (files.size > 30) files.delete(files.keys().next().value); return `/file/${t}/${encodeURIComponent(name)}`; }
   // End each live stream cleanly: a phone then asks again, and is told whether it is still linked.
   const hangUp = () => { for (const r of streams) r.end(); streams.clear(); };
   const safeName = (n) => String(n || 'file').replace(/[<>:"|?*/\\\x00-\x1f]/g, '_').slice(0, 120);
@@ -54,23 +56,33 @@ export function createRemote({ api, store, ui, rt, page, madePath, port = PHONE_
     if (method === 'retry') return api.retry(args[0], args[1], pick(args[2], (k) => k === 'provider' || k === 'model'));
     if (method === 'saveSchedule') { const v = { ...args[0] }; if (v.folder && !api.recentFolders().includes(v.folder)) delete v.folder; return api.saveSchedule(v); }
     if (method === 'frame') { const u = await api.frame(...args); return `/artifact/${new URL(u).pathname.slice(1)}`; }
-    if (method === 'download') { const [chat, made] = args; return oneTime(safeName(made?.name), 'application/octet-stream', fs.readFileSync(madePath(chat, made))); }
-    if (method === 'saveText') return oneTime(safeName(args[0]), 'text/plain; charset=utf-8', Buffer.from(String(args[1])));
-    if (method === 'exportChat') { const c = store.chat(args[0]); if (!c) throw new Error('This chat no longer exists.'); return oneTime(safeName(`${c.title || 'chat'}.md`), 'text/markdown; charset=utf-8', Buffer.from(`# ${c.title}\n\n${thread(c).map((m) => `**${m.role === 'user' ? 'You' : 'Assistant'}**\n\n${plain(m)}`).join('\n\n---\n\n')}\n`)); }
+    if (method === 'download') { const [chat, made] = args; return shortLink(safeName(made?.name), 'application/octet-stream', fs.readFileSync(madePath(chat, made))); }
+    if (method === 'saveText') return shortLink(safeName(args[0]), 'text/plain; charset=utf-8', Buffer.from(String(args[1])));
+    if (method === 'exportChat') { const c = store.chat(args[0]); if (!c) throw new Error('This chat no longer exists.'); return shortLink(safeName(`${c.title || 'chat'}.md`), 'text/markdown; charset=utf-8', Buffer.from(`# ${c.title}\n\n${thread(c).map((m) => `**${m.role === 'user' ? 'You' : 'Assistant'}**\n\n${plain(m)}`).join('\n\n---\n\n')}\n`)); }
     if (!PASS.has(method) || !Object.hasOwn(api, method)) throw new Error('Do that on your computer.');
     return api[method](...args);
   }
 
   const send = (res, code, body, headers = {}) => { res.writeHead(code, { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', ...headers }); res.end(body); };
-  const json = (res, code, v) => send(res, code, JSON.stringify(v), { 'content-type': 'application/json' });
+  const packs = (req) => /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const json = (res, code, v) => { const text = JSON.stringify(v); const pack = text.length > 4096 && packs(res.req); send(res, code, pack ? gzipSync(text, { level: 4 }) : text, { 'content-type': 'application/json', ...(pack ? { 'content-encoding': 'gzip' } : {}) }); };
   const keyOk = (req) => { const want = store.getSecret('phone:key'); const got = String(req.headers.authorization || '').replace(/^Bearer /, ''); if (!want) return false; const a = createHash('sha256').update(got).digest(), b = createHash('sha256').update(want).digest(); return timingSafeEqual(a, b); };
   const tooMany = (ip) => { const f = fails.get(ip); return !!f && f.n >= 20 && Date.now() - f.at < 60e3; };
   const failed = (ip) => { const f = fails.get(ip); if (!f || Date.now() - f.at > 60e3) fails.set(ip, { n: 1, at: Date.now() }); else f.n++; if (fails.size > 1000) fails.clear(); };
 
+  // Each file is read and packed once, and carries a fingerprint: the second time a phone opens the app, almost nothing is sent.
+  const assets = new Map();
   function staticFile(res, root, rel, headers) {
     const f = path.normalize(path.join(root, rel)); if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 404, 'Not found');
-    let body = fs.readFileSync(f); if (rel === 'index.html') body = body.toString().replace('<script src="app.js"', '<script src="bridge.js"></script><script src="app.js"');
-    send(res, 200, body, { 'content-type': TYPES[rel.split('.').pop()] || 'application/octet-stream', 'cache-control': rel.startsWith('fonts/') ? 'public, max-age=31536000' : 'no-cache', ...headers });
+    const at = fs.statSync(f).mtimeMs; let a = assets.get(f);
+    if (a?.at !== at) {
+      let body = fs.readFileSync(f); if (rel === 'index.html') body = Buffer.from(body.toString().replace('<script src="app.js"', '<script src="bridge.js"></script><script src="app.js"'));
+      a = { at, body, tag: `"${createHash('sha1').update(body).digest('base64url')}"`, small: /\.(html|js|css|json|svg)$/.test(rel) && body.length > 1024 ? gzipSync(body) : null }; assets.set(f, a);
+    }
+    const pack = a.small && packs(res.req);
+    const head = { 'content-type': TYPES[rel.split('.').pop()] || 'application/octet-stream', 'cache-control': rel.startsWith('fonts/') ? 'public, max-age=31536000' : 'no-cache', etag: a.tag, vary: 'accept-encoding', ...(pack ? { 'content-encoding': 'gzip' } : {}), ...headers };
+    if (res.req.headers['if-none-match'] === a.tag) return send(res, 304, undefined, head);
+    send(res, 200, pack ? a.small : a.body, head);
   }
 
   async function body(req, limit) { const chunks = []; let n = 0; for await (const c of req) { n += c.length; if (n > limit) throw new Error('That is too big to send from the phone.'); chunks.push(c); } return Buffer.concat(chunks).toString(); }
@@ -84,7 +96,7 @@ export function createRemote({ api, store, ui, rt, page, madePath, port = PHONE_
       return send(res, 200, a.html.replaceAll('artifact://rt/', '/rt/'), { 'content-type': TYPES.html, 'content-security-policy': `${a.csp.replaceAll('artifact:', origin)}; sandbox allow-scripts allow-pointer-lock` });
     }
     if (req.method === 'GET' && p.startsWith('/rt/')) return staticFile(res, rt, p.slice(4), { 'access-control-allow-origin': '*' });
-    if (req.method === 'GET' && p.startsWith('/file/')) { const t = p.split('/')[2]; const f = files.get(t); files.delete(t); if (!f || f.until < Date.now()) return send(res, 404, 'This link was already used or is too old. Press the button again.'); return send(res, 200, f.body, { 'content-type': f.type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` }); }
+    if (req.method === 'GET' && p.startsWith('/file/')) { const t = p.split('/')[2]; const f = files.get(t); if (f && (--f.uses <= 0 || f.until < Date.now())) files.delete(t); if (!f || f.until < Date.now()) return send(res, 404, 'This link is used up or too old. Press the button again.'); return send(res, 200, f.body, { 'content-type': f.type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}` }); }
     if (p === '/api' || p === '/events' || p === '/notices') {
       if (tooMany(ip)) return send(res, 429, 'Too many tries. Wait a minute.');
       if (!keyOk(req)) { failed(ip); return json(res, 401, { error: 'This phone is not paired.' }); }

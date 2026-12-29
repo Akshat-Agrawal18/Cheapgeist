@@ -1,8 +1,9 @@
 // Signing in to a connector: open the browser, catch the answer on this computer, keep the pass locked away.
 import http from 'node:http'; import { randomBytes } from 'node:crypto';
-import { auth, UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js';
+// The connector library is large, so it is read the first time a connector is used, not when the app opens.
+let lib; export const authLib = async () => (lib ||= await import('@modelcontextprotocol/sdk/client/auth.js'));
 export const HOME_PORT = 41737; export const HOME_CALLBACK = `http://localhost:${HOME_PORT}/callback`;
-export const needsSignIn = (e) => e instanceof UnauthorizedError || e?.code === 401;
+export const needsSignIn = (e) => (!!lib && e instanceof lib.UnauthorizedError) || e?.code === 401;
 const PAGE = (ok, text) => `<!doctype html><meta charset=utf-8><title>Cheapgeist</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F7F6F2;color:#1E2421;font:18px/1.6 system-ui,sans-serif;text-align:center}b{display:block;font-size:30px;color:#2D4C45}@media(prefers-color-scheme:dark){body{background:#121715;color:#EDEFEB}b{color:#6FA194}}</style><div><b>${ok ? 'All done' : 'That did not work'}</b>${text}</div>`;
 
 function listen(port) { return new Promise((ok, no) => { const s = http.createServer(); s.once('error', no); s.listen(port, '127.0.0.1', () => { const p = s.address().port; const six = http.createServer((a, b) => s.emit('request', a, b)); six.on('error', () => {}); six.listen(p, '::1'); ok({ s, port: p, close: () => { for (const x of [s, six]) { x.close(); x.closeAllConnections?.(); } } }); }); }); }
@@ -37,6 +38,6 @@ export function createSignIn(store, openLink) {
     }); d.code.catch(() => {}); return d;
   }
   /** Renew an old pass once, even when several tools ask at the same moment: many services accept each renewal only once. */
-  async function fresh(c) { const v = load(c); if (!v.tokens?.refresh_token || !v.until || v.until > Date.now() + 60e3) return; if (!refreshing.has(c.id)) refreshing.set(c.id, auth(provider(c), { serverUrl: c.url }).finally(() => refreshing.delete(c.id))); await refreshing.get(c.id); }
+  async function fresh(c) { const v = load(c); if (!v.tokens?.refresh_token || !v.until || v.until > Date.now() + 60e3) return; if (!refreshing.has(c.id)) refreshing.set(c.id, authLib().then(({ auth }) => auth(provider(c), { serverUrl: c.url })).finally(() => refreshing.delete(c.id))); await refreshing.get(c.id); }
   return { provider, door, fresh, signedIn: (c) => !!load(c).tokens, own: (c) => !!load(c).own, setOwn: (c, id, secret) => save(c, { own: { client_id: id.trim(), ...(secret?.trim() ? { client_secret: secret.trim() } : {}) }, client: undefined, tokens: undefined }), forget: (id) => store.setSecret(`oauth:${id}`, '') };
 }

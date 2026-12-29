@@ -1,4 +1,4 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { gunzipSync } from 'node:zlib';
 import { createRemote, mayConnect, addresses, newKey } from '../../src/main/remote.js';
 import { createStore } from '../../src/main/store.js';
 import { tmpDir } from './helpers.js';
@@ -23,6 +23,7 @@ async function rig(t) {
   await remote.start({ wifi: false }); t.after(() => remote.stop());
   const base = `http://127.0.0.1:${remote.port()}`;
   const post = (method, args = [], k = key) => fetch(`${base}/api`, { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: JSON.stringify({ method, args }) });
+  t.ui = ui;
   return { remote, base, key, post, calls, store };
 }
 
@@ -43,14 +44,27 @@ test('the phone cannot run programs, add keys, wipe data or raise permissions', 
   await post('addFile', ['home', 'a.txt', { __bytes: Buffer.from('hi').toString('base64') }]); assert.equal(String(calls.at(-1)[3]), 'hi');
 });
 
-test('pages: the app gets the bridge, creations are sandboxed, files cannot be walked to, downloads work once', async (t) => {
+test('pages: the app gets the bridge, creations are sandboxed, files cannot be walked to, downloads expire', async (t) => {
   const { base, post } = await rig(t);
   const home = await fetch(`${base}/`); assert.match(await home.text(), /bridge\.js"><\/script><script src="app\.js/); assert.match(home.headers.get('content-security-policy'), /script-src 'self'/);
   for (const p of ['/..%2Fsecret.txt', '/%2e%2e/secret.txt', '/rt/..%2Fsecret.txt', '/nothing']) assert.equal((await fetch(base + p)).status, 404, p);
   assert.equal((await (await post('frame', ['html', 'x'])).json()).value, '/artifact/abc123');
   const art = await fetch(`${base}/artifact/abc123`); assert.match(art.headers.get('content-security-policy'), /script-src http:\/\/127\.0\.0\.1:\d+; sandbox allow-scripts/); assert.match(await art.text(), /src="\/rt\/react\.js"/);
   const link = (await (await post('download', ['c', { id: 'x', name: 'a "b".txt' }])).json()).value; const got = await fetch(base + link);
-  assert.equal(await got.text(), 'SECRET'); assert.match(got.headers.get('content-disposition'), /^attachment/); assert.equal((await fetch(base + link)).status, 404);
+  assert.equal(await got.text(), 'SECRET'); assert.match(got.headers.get('content-disposition'), /^attachment/);
+  // The Android app asks twice (its first look, then the system's downloader); after a few goes the link is dead.
+  for (const want of [200, 200, 200, 404]) assert.equal((await fetch(base + link)).status, want);
+});
+
+test('the app is sent packed, and not sent again when the phone already has it', async (t) => {
+  const { base, remote, post } = await rig(t);
+  const ask = (path, headers) => new Promise((ok) => http.get({ host: '127.0.0.1', port: remote.port(), path, headers }, (r) => { const got = []; r.on('data', (c) => got.push(c)); r.on('end', () => ok({ status: r.statusCode, headers: r.headers, body: Buffer.concat(got) })); }));
+  fs.writeFileSync(path.join(t.ui, 'app.js'), 'go();'.repeat(1000));
+  const first = await ask('/app.js', { 'accept-encoding': 'gzip' });
+  assert.equal(first.headers['content-encoding'], 'gzip'); assert.ok(first.body.length < 500); assert.equal(String(gunzipSync(first.body)), 'go();'.repeat(1000));
+  const again = await ask('/app.js', { 'accept-encoding': 'gzip', 'if-none-match': first.headers.etag });
+  assert.equal(again.status, 304); assert.equal(again.body.length, 0);
+  assert.equal((await ask('/app.js', {})).headers['content-encoding'], undefined);
 });
 
 test('a request under another site’s name is turned away', async (t) => {

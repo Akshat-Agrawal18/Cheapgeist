@@ -1,10 +1,7 @@
 // Connectors: Model Context Protocol servers, started here or reached at a web address.
-import { createSignIn, needsSignIn } from './oauth.js'; import { launchOf } from './extensions.js';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { createSignIn, needsSignIn, authLib } from './oauth.js'; import { launchOf } from './extensions.js';
+// Read on first use: most of the app never needs the connector library.
+let lib; const sdk = () => (lib ||= Promise.all([import('@modelcontextprotocol/sdk/client/index.js'), import('@modelcontextprotocol/sdk/client/stdio.js'), import('@modelcontextprotocol/sdk/client/streamableHttp.js'), import('@modelcontextprotocol/sdk/client/sse.js'), import('@modelcontextprotocol/sdk/types.js'), authLib()]).then((m) => Object.assign({}, ...m)));
 /** Say what went wrong in words that help. */
 function explain(e, c) {
   const t = e.message || String(e); const site = c.url && new URL(c.url).host;
@@ -19,6 +16,7 @@ export function createConnectors(store, onChange, { openLink, runtime } = {}) {
   const secret = (c) => { try { return JSON.parse(store.getSecret(`connector:${c.id}`) || '{}'); } catch { return {}; } }; const signIn = createSignIn(store, openLink);
   const all = async (f, key) => { const out = []; let cursor, n = 0; do { const r = await f(cursor ? { cursor } : {}); out.push(...(r[key] || [])); cursor = r.nextCursor; } while (cursor && ++n < 50); return out; };
   async function open(c, st, now) {
+    const { Client, StdioClientTransport, getDefaultEnvironment, StreamableHTTPClientTransport, SSEClientTransport } = await sdk();
     const env = secret(c); const connect = async (t) => { const client = new Client({ name: 'cheapgeist', version: '1.0.0' }); await client.connect(t, { timeout: 60000 }); return client; };
     if (!c.url) { const l = c.ext ? launchOf(c.ext, env, store.path('extensions', c.id)) : { command: c.command, args: (c.args || []).map((a) => a.replace(/\$\{([^}]+)\}/g, (m, k) => env[k] ?? m)), env }; const r = await runtime.resolve(l.command, l.args); return connect(new StdioClientTransport({ command: r.command, args: r.args, env: { ...getDefaultEnvironment(), ...l.env, ...r.env }, ...(c.ext ? { cwd: store.path('extensions', c.id) } : {}), stderr: 'ignore' })); }
     const u = new URL(c.url); if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('The address must start with https://');
@@ -41,7 +39,7 @@ export function createConnectors(store, onChange, { openLink, runtime } = {}) {
       const client = await open(c, st, now); if (live.get(c.id) !== st) return client.close();
       st.client = client; client.onclose = () => { if (live.get(c.id) === st && st.status === 'on') { st.status = 'error'; st.error = 'It stopped. Press Try again.'; st.tools = []; onChange(); } };
       const can = client.getServerCapabilities() || {}; const load = async () => { if (can.tools) st.tools = await all((p) => client.listTools(p), 'tools'); };
-      await load(); if (can.tools?.listChanged) client.setNotificationHandler(ToolListChangedNotificationSchema, () => load().then(onChange, () => {}));
+      await load(); if (can.tools?.listChanged) client.setNotificationHandler((await sdk()).ToolListChangedNotificationSchema, () => load().then(onChange, () => {}));
       if (can.prompts) st.prompts = await all((p) => client.listPrompts(p), 'prompts').catch(() => []); if (can.resources) st.resources = await all((p) => client.listResources(p), 'resources').catch(() => []);
       st.status = 'on';
     } catch (e) { if (live.get(c.id) !== st) return; const own = c.url && /dynamic client registration|registration|invalid_client/i.test(e.message || ''); st.status = e.signin || e.message === 'cancelled' ? 'signin' : own ? 'own' : 'error'; st.error = e.message === 'cancelled' ? 'Not signed in yet.' : e.signin ? e.message : explain(e, c); try { await st.client?.close(); } catch {} }

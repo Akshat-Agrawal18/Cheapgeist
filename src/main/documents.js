@@ -1,10 +1,11 @@
 // Make real files (Word, Excel, PowerPoint, PDF, anything text) from what a model writes.
-import { marked } from 'marked'; import JSZip from 'jszip'; import PptxGenJS from 'pptxgenjs';
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ExternalHyperlink, LevelFormat, AlignmentType, BorderStyle } from 'docx';
+import { marked } from 'marked'; import JSZip from 'jszip';
+// Word and PowerPoint writers are read the first time such a file is made.
+let Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ExternalHyperlink, LevelFormat, AlignmentType, BorderStyle, H;
+const word = async () => { ({ Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ExternalHyperlink, LevelFormat, AlignmentType, BorderStyle } = await import('docx')); H = [1, 2, 3, 4, 5, 6].map((n) => HeadingLevel[`HEADING_${n}`]); };
 import { ext } from './extract.js'; import { riskyFormula, tameCsv } from './safety.js';
 const decode = (s = '') => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 function runs(tokens = [], o = {}) { return tokens.flatMap((t) => t.type === 'strong' ? runs(t.tokens, { ...o, bold: true }) : t.type === 'em' ? runs(t.tokens, { ...o, italics: true }) : t.type === 'del' ? runs(t.tokens, { ...o, strike: true }) : t.type === 'codespan' ? [new TextRun({ ...o, text: decode(t.text), font: 'Consolas' })] : t.type === 'link' ? [new ExternalHyperlink({ link: t.href, children: runs(t.tokens, { ...o, style: 'Hyperlink' }) })] : t.type === 'br' ? [new TextRun({ break: 1 })] : t.tokens ? runs(t.tokens, o) : [new TextRun({ ...o, text: decode(t.text ?? t.raw) })]); }
-const H = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 let listNo = 0;
 function blocks(tokens, level = 0, list) {
   return tokens.flatMap((t) => {
@@ -18,7 +19,7 @@ function blocks(tokens, level = 0, list) {
     return [];
   });
 }
-export const toDocx = (md) => Packer.toBuffer(new Document({ styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } }, numbering: { config: [{ reference: 'num', levels: [0, 1, 2, 3, 4, 5].map((l) => ({ level: l, format: LevelFormat.DECIMAL, text: `%${l + 1}.`, alignment: AlignmentType.START, style: { paragraph: { indent: { left: 720 * (l + 1), hanging: 360 } } } })) }] }, sections: [{ children: blocks(marked.lexer(md)) }] }));
+export async function toDocx(md) { await word(); return Packer.toBuffer(new Document({ styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } }, numbering: { config: [{ reference: 'num', levels: [0, 1, 2, 3, 4, 5].map((l) => ({ level: l, format: LevelFormat.DECIMAL, text: `%${l + 1}.`, alignment: AlignmentType.START, style: { paragraph: { indent: { left: 720 * (l + 1), hanging: 360 } } } })) }] }, sections: [{ children: blocks(marked.lexer(md)) }] })); }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
 const col = (i) => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
@@ -37,7 +38,7 @@ export async function toXlsx(sheets) {
 }
 /** slides: [{title, bullets?, body?, notes?}] */
 export async function toPptx(slides, title) {
-  const p = new PptxGenJS(); p.layout = 'LAYOUT_WIDE'; p.title = title;
+  const PptxGenJS = (await import('pptxgenjs')).default; const p = new PptxGenJS(); p.layout = 'LAYOUT_WIDE'; p.title = title;
   slides.forEach((s, i) => {
     const sl = p.addSlide(); const cover = i === 0 && !(s.bullets?.length) && !s.body?.includes('\n\n'); sl.background = { color: cover ? '2D4C45' : 'F7F6F2' }; const ink = cover ? 'F7F6F2' : '1E2421';
     sl.addText(String(s.title || ''), { x: 0.8, y: cover ? 2.5 : 0.6, w: 11.7, h: cover ? 1.4 : 0.9, fontSize: cover ? 40 : 28, bold: true, color: ink, fontFace: 'Calibri', valign: 'middle', fit: 'shrink' });

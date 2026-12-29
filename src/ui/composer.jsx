@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'; import { Plus, ArrowUp, Square, Paperclip, Globe, Telescope, Feather, Mic, X, FileText, ChevronDown, FolderOpen, FolderKanban, LoaderCircle, Plug } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react'; import { Plus, ArrowUp, Square, Paperclip, Globe, Telescope, Feather, Mic, X, FileText, ChevronDown, FolderOpen, FolderKanban, LoaderCircle, Plug } from 'lucide-react';
 import { api, useS, set, get, guard, toast, go, connected, modelOf, saveSettings, money } from './state.js'; import { Icon, Menu, Item, Price } from './bits.jsx'; import { modelHint } from '../shared/providers.js'; import { FromApps } from './connectors.jsx';
 export const STYLE_NAMES = [['normal', 'Normal'], ['concise', 'Short'], ['explain', 'Teach me'], ['simple', 'Extra simple'], ['formal', 'Formal']];
 const EFFORTS = [['low', 'Quick'], ['medium', 'Normal'], ['high', 'Deep'], ['max', 'Deepest']];
@@ -14,7 +14,10 @@ export function ModelMenu({ provider, model, effort, onModel, onEffort, up }) {
     {costs && <small className="pad">Prices are for a million word-pieces in / out.</small>}<Item icon={Plus} onClick={() => go('settings', 'providers')}>Add another brain</Item></Menu>;
 }
 
-export function Composer({ chat, home, opts, setOpts, onSend, busy, autoFocus = true }) {
+// While an answer streams the chat object changes many times a second; redraw only for what is shown here.
+const SHOWN = ['id', 'folder', 'research', 'web', 'style', 'project', 'provider', 'model', 'effort'];
+const calm = (a, b) => !!a.chat && !!b.chat && a.busy === b.busy && SHOWN.every((k) => a.chat[k] === b.chat[k] && a.opts[k] === b.opts[k]) && !Object.keys(a.chat.messages).length === !Object.keys(b.chat.messages).length;
+export const Composer = memo(function Composer({ chat, home, opts, setOpts, onSend, busy, autoFocus = true }) {
   const id = chat?.id || home; const draft = useS((s) => s.draft[id]); const [text, setText] = useState(draft?.text || ''); const [files, setFiles] = useState(draft?.files || []); const [loading, setLoading] = useState(0); const [drag, setDrag] = useState(false); const [rec, setRec] = useState(null); const [apps, setApps] = useState(false); const ta = useRef(), pick = useRef(); const st = useS((s) => s.settings); const projects = useS((s) => s.projects);
   useEffect(() => { set((s) => ({ draft: { ...s.draft, [id]: { text, files } } })); const t = ta.current; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, innerHeight * 0.4)}px`; }, [text, files]);
   useEffect(() => { if (autoFocus) ta.current?.focus(); const f = (e) => { if (e.detail.type === 'fill') { setText(e.detail.text); ta.current?.focus(); } }; addEventListener('cheapgeist', f); return () => removeEventListener('cheapgeist', f); }, [id]);
@@ -39,4 +42,4 @@ export function Composer({ chat, home, opts, setOpts, onSend, busy, autoFocus = 
       <ModelMenu up={!home} provider={opts.provider ?? st.provider} model={opts.model ?? st.model} effort={opts.effort ?? st.effort} onModel={(provider, model) => { setOpts({ provider, model }); saveSettings({ provider, model }); }} onEffort={(effort) => { setOpts({ effort }); saveSettings({ effort }); }} />
       {navigator.mediaDevices && <Icon icon={rec ? Square : Mic} on={!!rec} label={rec ? 'Stop listening' : 'Speak'} onClick={mic} />}
       {busy && adding && <Icon icon={ArrowUp} label="Add to this answer" onClick={send} />}{busy ? <button type="button" className="send" aria-label="Stop" title="Stop" onClick={() => api.stop(chat.id)}><Square size={14} fill="currentColor" /></button> : <button type="button" className="send" aria-label="Send" title="Send" disabled={!can} onClick={send}><ArrowUp size={18} /></button>}</div></div>;
-}
+}, calm);

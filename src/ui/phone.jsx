@@ -17,6 +17,6 @@ export function PhoneSettings() {
       <Toggle label="Also allow this Wi-Fi" hint="Only on a network you trust, like your own home. On shared Wi-Fi, others could listen in." on={s.phoneWifi} set={(v) => saveSettings({ phoneWifi: v })} />
       <Toggle label="Keep this computer awake" hint="So the phone can reach it. The screen can still switch off." on={s.phoneAwake} set={(v) => saveSettings({ phoneAwake: v })} />
       <div className="acts"><Sure sure="Press again. Phones will need the new code." onYes={async () => setP(await guard(api.phoneForget()))}>Unlink all phones</Sure></div>
-      <p className="note">If Windows asks whether to let Cheapgeist through the firewall, press Allow.</p>
+      <p className="note">It opens in your phone’s browser. With the Cheapgeist Android app installed, it opens there instead and can notify you.</p><p className="note">If Windows asks whether to let Cheapgeist through the firewall, press Allow.</p>
     </>}</>;
 }
