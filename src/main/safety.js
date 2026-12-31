@@ -20,7 +20,7 @@ export function runLine(run, platform = process.platform) {
 }
 
 /** Files under .git can run programs the next time the person uses git. */
-export const gitInternal = (p) => String(p).split(/[\\/]/).some((x) => /^(\.git|git~\d+)[. ]*$/i.test(x));
+export const gitInternal = (p) => String(p).split(/[\\/]/).some((x) => /^(\.git|git~\d+)[. ]*$/i.test(x.split(':')[0])); // Windows opens ".git::$INDEX_ALLOCATION" as ".git"
 
 // Spreadsheet formulas that reach the internet or start programs.
 const REACHES = /\b(WEBSERVICE|FILTERXML|HYPERLINK|IMAGE|IMPORT(DATA|XML|HTML|RANGE|FEED)|RTD|DDE|CALL|REGISTER(\.ID)?|EXEC)\s*\(/i;
